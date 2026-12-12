@@ -60,6 +60,20 @@ function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
 }
 function playlists() { return state.imported.concat(library.list().map((record) => record.playlist)); }
+function isPlaylistInLibrary(playlist, records = library.list()) {
+  const firstTrackKey = (item) => {
+    const track = item.tracks?.[0];
+    if (!track) return "";
+    return track.identifiers?.[0]?.id || track.title + "::" + (track.artists || []).join("|");
+  };
+  return records.some((record) => {
+    const saved = record.playlist;
+    if (playlist.sourceId && saved.sourceId) return playlist.sourceId === saved.sourceId;
+    return saved.name === playlist.name &&
+      saved.trackCount === playlist.trackCount &&
+      firstTrackKey(saved) === firstTrackKey(playlist);
+  });
+}
 function notify(message, type) {
   const toast = document.querySelector(".toast");
   if (!toast) return;
@@ -112,15 +126,21 @@ function tool(icon, color, name, description, page) {
 }
 function analyzer() {
   const items = playlists();
+  const savedRecords = library.list();
+  const selectedItems = items.filter((item, index) => state.selectedIds.includes(item.sourceId || "index-" + index));
+  const unsavedSelected = selectedItems.filter((item) => !isPlaylistInLibrary(item, savedRecords));
+  const addLabel = unsavedSelected.length ? "Add to Library (" + unsavedSelected.length + ")" :
+    selectedItems.length ? "Already in Library" : "Add to Library";
   const rows = items.map((item, index) => {
     const id = item.sourceId || "index-" + index;
-    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
+    const saved = isPlaylistInLibrary(item, savedRecords);
+    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + (saved ? ' · In Library' : '') + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
   }).join("");
   return '<section class="intro-row"><div><p class="eyebrow">PLAYLIST ANALYZER</p><h2>Connect. Compare. Discover.</h2><p>Add Kugou playlist links or import JSON files. Every source is added to the queue automatically.</p></div></section>' +
     '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste one or more Kugou playlist links. Press Enter or paste to add.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><textarea id="playlist-url-input" rows="2" inputmode="url" autocomplete="url" placeholder="Paste a Kugou playlist link&#10;Add multiple links on separate lines" aria-label="Kugou playlist URLs">' + esc(state.importInput) + '</textarea><button class="button button-primary" id="connect-playlist" ' + (state.importing ? 'disabled data-loading="true"' : '') + '>' + (state.importing ? 'Connecting' : 'Connect') + '</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p>' + (state.importStatus.length ? '<div class="import-status-list" aria-live="polite">' + state.importStatus.map((item) => '<div class="import-status-item" data-status="' + item.status + '"><span>' + esc(item.url) + '</span><strong>' + esc(item.message) + '</strong></div>').join('') + '</div>' : '') + '<div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
     '<section class="panel"><div class="panel-heading"><div><h3>Playlist queue</h3><p>' + items.length + ' playlist(s) available for analysis</p></div><button class="button button-quiet" id="clear-imports">Clear imported</button></div>' +
     (items.length ? '<div class="selection-list">' + rows + '</div>' : empty("Your queue is empty","Connect a Kugou playlist or import one or more JSON files to start.")) +
-    '<div class="panel-actions"><span class="selection-hint">Select at least two playlists to compare.</span><button class="button button-primary" id="run-analysis" ' + (state.selectedIds.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
+    '<div class="panel-actions"><span class="selection-hint">Select playlists to save; select at least two to compare.</span><button class="button button-quiet" id="add-selected-library" ' + (!selectedItems.length || !unsavedSelected.length ? "disabled" : "") + '>' + addLabel + '</button><button class="button button-primary" id="run-analysis" ' + (selectedItems.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
     '<div id="playlist-detail-slot"></div><div id="analysis-result-slot">' + (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : "") + '</div>';
 }
 function vennMarkup(result) {
@@ -771,6 +791,27 @@ function bindEvents() {
     state.selectedIds=input.checked ? [...state.selectedIds,id] : state.selectedIds.filter((item)=>item!==id);
     render();
   }));
+  document.querySelector("#add-selected-library")?.addEventListener("click", () => {
+    const selected = playlists().filter((item, index) => state.selectedIds.includes(item.sourceId || "index-" + index));
+    const records = library.list();
+    let added = 0;
+    let skipped = 0;
+    selected.forEach((item) => {
+      if (isPlaylistInLibrary(item, records)) {
+        skipped += 1;
+        return;
+      }
+      const result = library.add(item, item.sourceId || undefined);
+      if (result.added) {
+        added += 1;
+        records.push(result.record);
+      } else {
+        skipped += 1;
+      }
+    });
+    notify(added ? added + " playlist(s) added to Library." + (skipped ? " " + skipped + " already saved." : "") : "Selected playlists are already in Library.", added ? "success" : "info");
+    render();
+  });
   document.querySelector("#run-analysis")?.addEventListener("click", () => {
     const selected=playlists().filter((item,index)=>state.selectedIds.includes(item.sourceId || "index-"+index));
     try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }

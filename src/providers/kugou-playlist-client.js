@@ -10,9 +10,9 @@ function normalizeResolverTrack(track) {
     title: track?.title ?? track?.name ?? track?.filename ?? "",
     artist: track?.artist ?? track?.artists ?? track?.singer ?? "",
     album: track?.album ?? track?.albumName ?? track?.album_name ?? "",
-    durationMs: Number.isFinite(Number(track?.durationMs))
+    durationMs: track?.durationMs != null && Number.isFinite(Number(track.durationMs))
       ? Number(track.durationMs)
-      : Number.isFinite(Number(track?.duration_ms)) ? Number(track.duration_ms) : null,
+      : track?.duration_ms != null && Number.isFinite(Number(track.duration_ms)) ? Number(track.duration_ms) : null,
     coverUrl: track?.coverUrl ?? track?.cover_url ?? track?.cover ?? track?.img ?? "",
     hash,
     id: hash ? undefined : rawId,

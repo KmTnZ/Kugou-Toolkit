@@ -300,3 +300,5 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
     padding-right: 3px;
   }
 }
+
+/* Keep this viewport-list update on the latest Pages build. */

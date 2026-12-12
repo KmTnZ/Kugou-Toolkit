@@ -633,7 +633,7 @@ function analysisMarkup(result) {
     }).join("");
   return '<section class="panel result-panel"><div class="panel-heading"><div><p class="eyebrow">ANALYSIS RESULT</p><h3>Playlist comparison</h3></div><div class="export-actions"><button class="button button-quiet" id="export-analysis-txt">Export TXT</button><button class="button button-quiet" id="export-analysis-json">Export JSON</button></div></div>' +
     '<div class="result-stats"><div><strong>' + result.totalUniqueTrackCount + '</strong><span>Unique tracks</span></div><div><strong>' + result.duplicateEntryCount + '</strong><span>Repeated entries</span></div><div><strong>' + result.pairwise.length + '</strong><span>Comparisons</span></div></div>' +
-    venn + '<div class="table-wrap"><table><thead><tr><th>Playlist pair</th><th>Shared tracks</th><th>Similarity</th><th>Shared artists</th></tr></thead><tbody>' + pairs + '</tbody></table></div><h4 class="subheading">Track membership</h4><div class="membership-list">' + groups + '</div></section>';
+    venn + '<div class="table-wrap viewport-list-scroll"><table><thead><tr><th>Playlist pair</th><th>Shared tracks</th><th>Similarity</th><th>Shared artists</th></tr></thead><tbody>' + pairs + '</tbody></table></div><h4 class="subheading">Track membership</h4><div class="membership-list viewport-list-scroll">' + groups + '</div></section>';
 }
 function trackContributors(track) {
   return [...new Set([...(track.artists || []), ...(track.producers || [])].map((name) => String(name).trim()).filter(Boolean))];
@@ -712,8 +712,8 @@ function analysisPage() {
     (items.length ? '<div class="selection-list">' + selector + '</div>' : empty("No playlists available","Import playlists first, then return here to analyze your collection.")) + '</section>' +
     (selected.length ? '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists</span><strong>' + selected.length + '</strong></article><article class="stat-card"><span class="stat-label">Tracks analyzed</span><strong>' + styleResult.totalTracks + '</strong></article><article class="stat-card"><span class="stat-label">Distinct styles</span><strong>' + styleResult.listeningProfile.distinctGenreCount + '</strong></article></section>' : '') +
     (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : selected.length === 1 ? '<section class="panel"><p>Select at least two playlists to compare collection overlap and membership.</p></section>' : '') +
-    (selected.length ? '<section class="panel"><div class="panel-heading"><div><h3>Genre distribution</h3><p>Based on imported tags and attributed style evidence</p></div></div>' + (genres || empty("No genre metadata available","Imported tracks do not currently contain genre tags or sourced style evidence.")) + '</section>' +
-    '<section class="panel"><div class="panel-heading"><div><h3>Artist &amp; producer overview</h3><p>Tap a credited creator to inspect their tracks</p></div></div><div class="artist-grid">' + artists + '</div><div id="creator-track-slot"></div></section>' + graph : '');
+    (selected.length ? '<section class="panel"><div class="panel-heading"><div><h3>Genre distribution</h3><p>Based on imported tags and attributed style evidence</p></div></div><div class="genre-list viewport-list-scroll">' + (genres || empty("No genre metadata available","Imported tracks do not currently contain genre tags or sourced style evidence.")) + '</div></section>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Artist &amp; producer overview</h3><p>Tap a credited creator to inspect their tracks</p></div></div><div class="artist-grid viewport-list-scroll">' + artists + '</div><div id="creator-track-slot"></div></section>' + graph : '');
 }
 function libraryPage() {
   const records = library.list();

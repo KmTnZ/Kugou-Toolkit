@@ -134,10 +134,18 @@ function vennMarkup(result) {
     counts.set(key, group.trackCount);
   }
   const countFor = (members) => counts.get(members.slice().sort().join("|")) || 0;
+  const diagramCountFor = (members) => {
+    if (ids.length <= 3) return countFor(members);
+    const target = members.slice().sort().join("|");
+    return result.vennGroups.reduce((sum, group) => {
+      const visibleMembers = group.playlistIds.filter((id) => ids.slice(0, 3).includes(id)).sort().join("|");
+      return sum + (visibleMembers === target ? group.trackCount : 0);
+    }, 0);
+  };
   const total = result.totalUniqueTrackCount;
   const label = (value) => esc(value);
   const region = (members, x, y, color = "currentColor") =>
-    '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="venn-count" fill="' + color + '">' + countFor(members) + '</text>';
+    '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="venn-count" fill="' + color + '">' + diagramCountFor(members) + '</text>';
 
   if (ids.length === 2) {
     const [a, b] = ids;

@@ -163,7 +163,7 @@ function showTracks(playlist, slot) {
   slot.querySelector("#export-playlist").addEventListener("click", () => download(createExportFilename(playlist.name,"json"),exportPlaylist(playlist,"json"),"application/json"));
 }
 async function importKugouUrls(raw) {
-  const urls = [...new Set(String(raw || "").split(/[\n\r\t ]+/).map((value) => value.trim()).filter(Boolean))];
+  const urls = [...new Set(String(raw || "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean))];
   if (!urls.length) return;
   for (const url of urls) {
     try {

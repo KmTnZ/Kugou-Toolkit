@@ -85,6 +85,9 @@ function extractPlaylistObjects(payload) {
   }
 
   if (Array.isArray(payload.playlists)) return payload.playlists;
+  if (payload.playlist && typeof payload.playlist === "object" && !Array.isArray(payload.playlist)) {
+    return [payload.playlist];
+  }
 
   const nested = payload.data && typeof payload.data === "object" ? payload.data : null;
   if (nested && Array.isArray(nested.playlists)) return nested.playlists;
@@ -119,6 +122,14 @@ export function parsePlaylistJson(input, options = {}) {
       description: asText(raw.description) || null,
       provider: asText(raw.provider) || "kugou",
       sourceId,
+      creator: asText(firstValue(raw, ["creator", "author", "username"])) || null,
+      coverUrl: asText(firstValue(raw, ["coverUrl", "cover", "img", "image"])) || null,
+      sourceUrl: asText(raw.sourceUrl) || null,
+      createTime: firstValue(raw, ["createTime", "create_time", "ctime"]) ?? null,
+      playCount: firstValue(raw, ["playCount", "play_count", "playcount"]) ?? null,
+      reportedTrackCount: firstValue(raw, ["reportedTrackCount", "trackCount", "count"]) ?? null,
+      tags: Array.isArray(raw.tags) ? raw.tags : [],
+      retrieval: raw.retrieval ?? null,
       tracks
     });
   });

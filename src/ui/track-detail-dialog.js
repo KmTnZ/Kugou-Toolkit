@@ -226,14 +226,16 @@ export function createTrackDetailDialog(options = {}) {
     overlay.hidden = false;
     document.body.classList.add("dialog-open");
     dialog.focus();
+    onOpen(activeTrack);
   }
 
-  function close() {
+  function close(reason = "manual") {
     if (overlay.hidden) return;
     requestToken += 1;
     overlay.hidden = true;
     document.body.classList.remove("dialog-open");
     if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
+    onClose(reason, activeTrack);
   }
 
   overlay.addEventListener("click", (event) => {

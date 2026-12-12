@@ -1,14 +1,14 @@
 export const APPLICATION_NAVIGATION = Object.freeze([
   Object.freeze({ id: "overview", label: "Overview", path: "/" }),
-  Object.freeze({ id: "playlist-analyzer", label: "Playlist Analyzer", path: "/playlist-analyzer" }),
-  Object.freeze({ id: "music-style-analysis", label: "Music Style Analysis", path: "/music-style-analysis" }),
+  Object.freeze({ id: "playlist-analyzer", label: "Music Import", path: "/music-import" }),
+  Object.freeze({ id: "analysis", label: "Analysis", path: "/analysis" }),
   Object.freeze({ id: "library", label: "Library", path: "/library" }),
   Object.freeze({ id: "settings", label: "Settings", path: "/settings" })
 ]);
 
 export const FEATURE_MODULES = Object.freeze([
-  Object.freeze({ id: "playlist-analyzer", name: "Playlist Analyzer", category: "analysis" }),
-  Object.freeze({ id: "music-style-analysis", name: "Music Style Analysis", category: "analysis" })
+  Object.freeze({ id: "playlist-analyzer", name: "Music Import", category: "import" }),
+  Object.freeze({ id: "analysis", name: "Analysis", category: "analysis" })
 ]);
 
 export function getNavigationItem(id) {

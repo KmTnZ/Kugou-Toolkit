@@ -1,56 +1,14 @@
 # Kugou Toolkit
 
-一个面向酷狗音乐相关工作流的模块化工具集。
+Kugou Toolkit is a modular collection of tools for working with music libraries and playlists. It is intended to make music data easier to inspect, organize, transform, and use across different workflows.
 
-**Kugou Toolkit 不等于 Exporter。** 导入、导出或格式转换可以成为独立功能模块，但它们不代表整个项目。项目采用可扩展的模块化设计，让不同工具共享基础能力，同时保持独立迭代。
+The project can be used to:
 
-## 项目原则
+- Import and export playlist and track information in supported formats.
+- Read, organize, and process music metadata.
+- Compare playlists and identify shared or unique tracks.
+- Explore relationships between playlists and music collections.
+- Prepare music data for use with other services through separate provider adapters.
+- Extend the toolkit with independent utilities for additional music-related tasks.
 
-- **模块化**：每项能力都是独立模块，可以单独开发、测试和扩展。
-- **边界清晰**：核心层负责通用能力，功能模块负责具体业务。
-- **移动端优先**：交互和界面以手机浏览器为重要使用场景。
-- **轻量化**：优先使用原生 JavaScript，避免没有必要的依赖。
-- **可验证**：功能以真实可测试的实现为准，不用静态按钮或虚假演示冒充完成。
-
-## 当前进度
-
-### 已完成
-- [x] 建立项目目录与基础工程配置
-- [x] 实现核心模块注册表
-- [x] 为模块注册表添加自动化测试
-
-### 开发中
-- [ ] 根据确认后的需求建立具体音乐功能模块
-- [ ] 建立统一的移动端工作台
-- [ ] 接入经过验证的数据来源与平台能力
-
-## 技术基线
-
-- JavaScript ES Modules
-- Node.js 内置测试运行器
-- 暂不引入第三方运行时依赖
-
-## 本地测试
-
-```bash
-npm test
-```
-
-## 目录结构
-
-```text
-Kugou-Toolkit/
-├── docs/
-│   └── ARCHITECTURE.md
-├── src/
-│   └── core/
-│       └── module-registry.js
-├── test/
-│   └── module-registry.test.js
-├── package.json
-└── README.md
-```
-
-## 重要说明
-
-项目目前只完成了通用核心骨架。具体功能模块、外部接口和数据处理规则，必须依据明确需求逐项实现与验证；不会预先宣称尚未完成的能力已经可用。
+The project is designed around reusable components and independent modules. This allows individual tools to work together while keeping their responsibilities separate. Kugou is the initial focus, while the architecture is intended to accommodate other music services where compatible data access is available.

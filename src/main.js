@@ -695,7 +695,7 @@ function collaborationGraph(playlistItems) {
     groups
   };
   const groupOptions = groups.map((members,index)=>'<option value="'+index+'">'+groupLabel(index)+'（'+members.length+'）</option>').join("");
-  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><div class="network-toolbar"><select class="network-group-select" data-network-group aria-label="Choose connected group">'+groupOptions+'</select><button class="network-reset" type="button" data-network-reset>复原</button><button class="network-reset" type="button" data-network-locate>定位</button><span class="network-zoom-level">100%</span></div><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div></section>';
+  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><div class="network-toolbar"><select class="network-group-select" data-network-group aria-label="Choose connected group">'+groupOptions+'</select><button class="network-reset" type="button" data-network-reset>Reset</button><button class="network-reset" type="button" data-network-locate>Locate</button><span class="network-zoom-level">100%</span></div><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div></section>';
 }
 function stylesPage() {
   const saved = library.list().map((record)=>record.playlist);
@@ -944,7 +944,7 @@ function bindEvents() {
   }));
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
-  document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});activeCreatorNetwork?.setMotionMode(event.target.value);notify(event.target.value==="silk"?"Network motion set to Silk.":"Network motion set to Elastic.");});
+  document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});activeCreatorNetwork?.setMotionMode(event.target.value);notify(event.target.value==="soft"?"Network motion set to Soft.":"Network motion set to Plastic.");});
   document.querySelector("#setting-remember")?.addEventListener("change",(event)=>{
     const key="kugou-toolkit-library-v1";
     if(event.target.checked){

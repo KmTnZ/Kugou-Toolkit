@@ -53,7 +53,13 @@ const dialog = createTrackDetailDialog({
     throw new Error("No matching recording or community tags were found.");
   },
   loadLyrics: async (track) => fetchLyrics(track),
-  loadTrackDetails: async (track) => fetchKugouTrackDetails(track)
+  loadTrackDetails: async (track) => fetchKugouTrackDetails(track),
+  onOpen: () => writeHistory("track-dialog"),
+  onClose: (reason) => {
+    if (reason !== "history" && history.state?.[HISTORY_MARKER]?.layer === "track-dialog") {
+      history.back();
+    }
+  }
 });
 
 function esc(value) {

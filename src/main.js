@@ -697,6 +697,7 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Appearance</strong><p>Choose how the tools should look.</p></div><select id="setting-theme"><option value="system" ' + (current.theme==="system"?"selected":"") + '>System</option><option value="light" ' + (current.theme==="light"?"selected":"") + '>Light</option><option value="dark" ' + (current.theme==="dark"?"selected":"") + '>Dark</option></select></div>' +
     '<div class="setting-row"><div><strong>Compact layout</strong><p>Reduce spacing in lists and tables.</p></div><input id="setting-compact" type="checkbox" ' + (current.compactMode?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
+    '<div class="setting-row"><div><strong>Network motion</strong><p>Choose how creator connections move.</p></div><select id="setting-network-motion"><option value="elastic" ' + (current.networkMotionMode==="elastic"?"selected":"") + '>Elastic · 弹性</option><option value="silk" ' + (current.networkMotionMode==="silk"?"selected":"") + '>Silk · 柔软丝线</option></select></div>' +
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 function render() {
@@ -793,12 +794,14 @@ function bindEvents() {
     try { networkData = JSON.parse(networkRoot.dataset.network || "{}"); } catch {}
     activeCreatorNetwork = createCreatorNetwork(networkRoot, {
       ...networkData,
+      motionMode: settings.get().networkMotionMode,
       onNodeClick: (index) => {
         const slot = document.querySelector("#creator-track-slot");
         if (slot?.querySelector(".creator-detail")) document.querySelector('[data-creator-index="'+index+'"]')?.click();
       }
     });
     networkRoot.querySelector("[data-network-reset]")?.addEventListener("click", () => activeCreatorNetwork?.resetView());
+    networkRoot.querySelector("[data-network-locate]")?.addEventListener("click", () => activeCreatorNetwork?.locateSelected());
   }
   const urlInput = document.querySelector("#playlist-url-input");
   const connectButton = document.querySelector("#connect-playlist");
@@ -898,6 +901,7 @@ function bindEvents() {
   }));
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
+  document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});notify(event.target.value==="silk"?"Network motion set to Silk.":"Network motion set to Elastic.");});
   document.querySelector("#setting-remember")?.addEventListener("change",(event)=>{
     const key="kugou-toolkit-library-v1";
     if(event.target.checked){

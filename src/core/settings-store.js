@@ -1,7 +1,8 @@
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "system",
   compactMode: false,
-  rememberLibrary: true
+  rememberLibrary: true,
+  networkMotionMode: "elastic"
 });
 
 export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") {
@@ -17,7 +18,8 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
       return {
         theme: ["system", "light", "dark"].includes(saved.theme) ? saved.theme : "system",
         compactMode: saved.compactMode === true,
-        rememberLibrary: saved.rememberLibrary !== false
+        rememberLibrary: saved.rememberLibrary !== false,
+        networkMotionMode: saved.networkMotionMode === "silk" ? "silk" : "elastic"
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -32,7 +34,7 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
     if (!["system", "light", "dark"].includes(next.theme)) {
       throw new TypeError('Theme must be "system", "light", or "dark".');
     }
-    if (typeof next.compactMode !== "boolean" || typeof next.rememberLibrary !== "boolean") {
+    if (typeof next.compactMode !== "boolean" || typeof next.rememberLibrary !== "boolean" || !["elastic", "silk"].includes(next.networkMotionMode)) {
       throw new TypeError("Boolean settings must be true or false.");
     }
     storage.setItem(key, JSON.stringify(next));

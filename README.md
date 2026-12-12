@@ -12,10 +12,6 @@ Connects supported Kugou playlist links and imports one or more JSON playlist fi
 
 Explores genre and style metadata across playlists currently available in the analyzer or saved locally. It presents genre distribution, artist relationships, and the source and classification of style evidence.
 
-### Lyrics
-
-Parses LRC files, adjusts timestamps, previews synchronized lines, and exports corrected LRC content.
-
 ## Supporting Features
 
 ### Saved Playlists

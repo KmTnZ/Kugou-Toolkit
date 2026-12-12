@@ -226,3 +226,32 @@
   .venn-icon-button{width:29px;height:29px;font-size:17px}
   .venn-zoom-level{min-width:36px;font-size:9px}
 }
+
+
+/* Shared track-list controls and bounded scrolling across every track collection. */
+.track-list-component{display:grid;gap:8px;min-width:0}
+.track-list-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0}
+.track-list-tools{display:flex;align-items:center;gap:6px}
+.track-list-tool-button{display:grid;place-items:center;width:34px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);color:var(--text);font-size:19px;line-height:1;cursor:pointer}
+.track-list-tool-button:hover,.track-list-tool-button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.track-list-search{flex:1;min-width:100px;max-width:280px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);color:var(--text);font-size:11px}
+.track-list-sort{max-width:150px;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);color:var(--text);font-size:10px}
+.track-list-scroll{display:grid;min-width:0;max-height:min(58vh,420px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:3px}
+.track-list-scroll.is-empty{min-height:70px;place-items:center}
+.track-list-empty{margin:0;padding:22px 10px;color:var(--muted);font-size:11px;text-align:center}
+.track-list-scroll .track-row{min-width:0}
+.track-list-scroll .track-row.is-sorted{grid-template-columns:42px minmax(0,1fr) 48px 16px}
+.track-list-scroll .track-row.is-sorted .track-row-cover{grid-column:1}
+.track-list-scroll .track-row.is-sorted .track-row-main{grid-column:2}
+.track-list-scroll .track-row.is-sorted .track-row-duration{grid-column:3}
+.track-list-scroll .track-row.is-sorted .track-row-open{grid-column:4}
+.track-list-scroll .track-row .track-index[hidden]{display:none}
+.venn-track-list{max-height:none;overflow:visible}
+@media(max-width:520px){
+  .track-list-toolbar{gap:5px}
+  .track-list-tool-button{width:32px;height:31px}
+  .track-list-search{max-width:none}
+  .track-list-sort{max-width:132px}
+  .track-list-scroll{max-height:min(54vh,420px)}
+  .track-list-scroll .track-row.is-sorted{grid-template-columns:38px minmax(0,1fr) 40px 12px}
+}

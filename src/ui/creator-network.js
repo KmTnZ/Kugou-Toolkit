@@ -165,6 +165,10 @@ export function createCreatorNetwork(root, options = {}) {
     const rect = canvas.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
+  function notifyNodeClick(index) {
+    if (root.dataset.creatorDetailOpen === "true") options.onNodeClick?.(index);
+  }
+
   function onPointerDown(event) {
     canvas.setPointerCapture?.(event.pointerId);
     const p = pointFromEvent(event);
@@ -213,7 +217,7 @@ export function createCreatorNetwork(root, options = {}) {
       if (dragging >= 0) {
         const wasDrag = moved;
         const index = dragging; dragging = -1;
-        if (!wasDrag) { setSelection(index); options.onNodeClick?.(index); }
+        if (!wasDrag) { setSelection(index); notifyNodeClick(index); }
         else draw();
       } else if (!moved) {
         const index = nodeAt(p);
@@ -232,7 +236,7 @@ export function createCreatorNetwork(root, options = {}) {
   }
   function onDoubleClick(event) {
     const index = nodeAt(pointFromEvent(event));
-    if (index >= 0) { setSelection(index); options.onNodeClick?.(index); }
+    if (index >= 0) { setSelection(index); notifyNodeClick(index); }
     else { scale = 1; offsetX = width / 2; offsetY = height / 2; draw(); }
   }
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -243,6 +247,15 @@ export function createCreatorNetwork(root, options = {}) {
   canvas.addEventListener("dblclick", onDoubleClick);
   const onExternalSelect = (event) => setSelection(Number(event.detail));
   root.addEventListener("creator-network-select", onExternalSelect);
+  const detailSlot = document.querySelector("#creator-track-slot");
+  const syncDetailMode = () => {
+    root.dataset.creatorDetailOpen = detailSlot?.querySelector(".creator-detail") ? "true" : "false";
+  };
+  syncDetailMode();
+  const detailObserver = detailSlot && typeof MutationObserver === "function"
+    ? new MutationObserver(syncDetailMode)
+    : null;
+  detailObserver?.observe(detailSlot, { childList: true, subtree: true });
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(root); resize();
   animation = requestAnimationFrame(tick);
@@ -251,7 +264,7 @@ export function createCreatorNetwork(root, options = {}) {
     selectNode(index) { if (index >= 0 && index < nodes.length) setSelection(index); },
     clearSelection() { setSelection(-1); },
     destroy() {
-      destroyed = true; cancelAnimationFrame(animation); observer?.disconnect();
+      destroyed = true; cancelAnimationFrame(animation); observer?.disconnect(); detailObserver?.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);

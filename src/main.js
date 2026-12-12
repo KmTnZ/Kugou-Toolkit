@@ -167,7 +167,7 @@ async function importKugouUrls(raw) {
   for (const url of urls) {
     try {
       const playlist = await fetchKugouPlaylist(url);
-      const duplicate = state.imported.some((item) => item.sourceId && item.sourceId === playlist.sourceId);
+      const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
       if (duplicate) notify("This playlist is already in the queue.", "info");
       else {
         state.imported.push(playlist);

@@ -26,6 +26,7 @@ test("library store persists playlists and supports duplicate checks and removal
 test("settings store validates and persists supported preferences", () => {
   const store = createSettingsStore(memoryStorage());
   assert.equal(store.get().theme, "system");
+  assert.equal(store.get().networkMotionMode, "soft");
   assert.equal(store.update({ theme: "dark" }).theme, "dark");
   assert.throws(() => store.update({ theme: "neon" }), /Theme/);
   assert.equal(store.reset().theme, "system");
@@ -43,4 +44,23 @@ test("shifts and serializes LRC timestamps", () => {
   const shifted = shiftLrc(parsed, 1500);
   assert.equal(shifted.lines[0].timeMs, 2500);
   assert.match(stringifyLrc(shifted), /\[00:02\.50\]First/);
+});
+
+
+test("network motion preferences default to Soft and support Soft and Plastic", () => {
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const store = createSettingsStore(storage);
+  assert.equal(store.get().networkMotionMode, "soft");
+  assert.equal(store.update({ networkMotionMode: "plastic" }).networkMotionMode, "plastic");
+  assert.equal(store.update({ networkMotionMode: "soft" }).networkMotionMode, "soft");
+  assert.throws(() => store.update({ networkMotionMode: "silk" }), /Boolean settings/);
+});
+
+test("legacy network motion preferences migrate to Soft and Plastic", () => {
+  for (const [legacy, expected] of [["silk", "soft"], ["elastic", "plastic"]]) {
+    const raw = JSON.stringify({ theme: "system", compactMode: false, rememberLibrary: true, networkMotionMode: legacy });
+    const store = createSettingsStore({ getItem: () => raw, setItem() {} });
+    assert.equal(store.get().networkMotionMode, expected);
+  }
 });

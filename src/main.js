@@ -694,8 +694,8 @@ function collaborationGraph(playlistItems) {
     edges,
     groups
   };
-  const groupOptions = groups.map((members,index)=>'<option value="'+index+'">'+groupLabel(index)+'（'+members.length+'）</option>').join("");
-  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><div class="network-toolbar"><select class="network-group-select" data-network-group aria-label="Choose connected group">'+groupOptions+'</select><button class="network-reset" type="button" data-network-reset>复原</button><button class="network-reset" type="button" data-network-locate>定位</button><span class="network-zoom-level">100%</span></div><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div></section>';
+  const groupOptions = groups.map((members,index)=>'<option value="'+index+'">'+groupLabel(index)+' ('+members.length+')</option>').join("");
+  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><div class="network-toolbar"><select class="network-group-select" data-network-group aria-label="Choose connected group">'+groupOptions+'</select><button class="network-reset" type="button" data-network-reset>Reset</button><button class="network-reset" type="button" data-network-locate>Locate</button><span class="network-zoom-level">100%</span></div><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div></section>';
 }
 function stylesPage() {
   const saved = library.list().map((record)=>record.playlist);
@@ -721,7 +721,7 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Appearance</strong><p>Choose how the tools should look.</p></div><select id="setting-theme"><option value="system" ' + (current.theme==="system"?"selected":"") + '>System</option><option value="light" ' + (current.theme==="light"?"selected":"") + '>Light</option><option value="dark" ' + (current.theme==="dark"?"selected":"") + '>Dark</option></select></div>' +
     '<div class="setting-row"><div><strong>Compact layout</strong><p>Reduce spacing in lists and tables.</p></div><input id="setting-compact" type="checkbox" ' + (current.compactMode?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
-    '<div class="setting-row"><div><strong>Network motion</strong><p>Choose how creator connections move.</p></div><select id="setting-network-motion"><option value="elastic" ' + (current.networkMotionMode==="elastic"?"selected":"") + '>Elastic · 弹性</option><option value="silk" ' + (current.networkMotionMode==="silk"?"selected":"") + '>Silk · 柔软丝线</option></select></div>' +
+    '<div class="setting-row"><div><strong>Network motion</strong><p>Choose how creator connections move.</p></div><select id="setting-network-motion"><option value="soft" '+ (current.networkMotionMode==="soft"?"selected":"") + '>Soft</option><option value="plastic" '+ (current.networkMotionMode==="plastic"?"selected":"") + '>Plastic</option></select></div>' +
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 function render() {
@@ -899,7 +899,7 @@ function bindEvents() {
       const graph=JSON.parse(networkRoot.dataset.network||"{}");
       const groupIndex=(graph.groups||[]).findIndex((members)=>members.includes(creatorIndex));
       const selector=networkRoot.querySelector("[data-network-group]");
-      if(groupIndex>=0&&selector){selector.value=String(groupIndex);selector.dispatchEvent(new Event("change"));const localIndex=graph.groups[groupIndex].indexOf(creatorIndex);activeCreatorNetwork?.selectNode(localIndex);}
+      if(groupIndex>=0&&selector){const groupChanged=Number(selector.value)!==groupIndex;if(groupChanged){selector.value=String(groupIndex);selector.dispatchEvent(new Event("change"));}const localIndex=graph.groups[groupIndex].indexOf(creatorIndex);activeCreatorNetwork?.selectNode(localIndex);}
     }
     const saved=library.list().map((record)=>record.playlist);
     const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[Number(button.dataset.creatorIndex)];
@@ -944,7 +944,7 @@ function bindEvents() {
   }));
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
-  document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});activeCreatorNetwork?.setMotionMode(event.target.value);notify(event.target.value==="silk"?"Network motion set to Silk.":"Network motion set to Elastic.");});
+  document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});activeCreatorNetwork?.setMotionMode(event.target.value);notify(event.target.value==="soft"?"Network motion set to Soft.":"Network motion set to Plastic.");});
   document.querySelector("#setting-remember")?.addEventListener("change",(event)=>{
     const key="kugou-toolkit-library-v1";
     if(event.target.checked){

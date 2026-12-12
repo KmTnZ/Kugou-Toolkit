@@ -12,8 +12,13 @@ import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
 
-const library = createLibraryStore(window.localStorage);
 const settings = createSettingsStore(window.localStorage);
+const temporaryLibraryStorage = new Map();
+const libraryStorage = {
+  getItem(key) { return settings.get().rememberLibrary ? window.localStorage.getItem(key) : temporaryLibraryStorage.get(key) ?? null; },
+  setItem(key, value) { if (settings.get().rememberLibrary) window.localStorage.setItem(key, value); else temporaryLibraryStorage.set(key, value); }
+};
+const library = createLibraryStore(libraryStorage);
 const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, lrc: null };
 const app = document.querySelector("#app");
 const dialog = createTrackDetailDialog({
@@ -185,7 +190,21 @@ function bindEvents() {
   }));
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
-  document.querySelector("#setting-remember")?.addEventListener("change",(event)=>settings.update({rememberLibrary:event.target.checked}));
+  document.querySelector("#setting-remember")?.addEventListener("change",(event)=>{
+    const key="kugou-toolkit-library-v1";
+    if(event.target.checked){
+      const temporary=temporaryLibraryStorage.get(key) ?? "[]";
+      settings.update({rememberLibrary:true});
+      window.localStorage.setItem(key,temporary);
+      temporaryLibraryStorage.delete(key);
+    }else{
+      const saved=window.localStorage.getItem(key) ?? "[]";
+      settings.update({rememberLibrary:false});
+      temporaryLibraryStorage.set(key,saved);
+      window.localStorage.removeItem(key);
+    }
+    notify(event.target.checked ? "Library persistence enabled." : "Library will only remain available for this session.");
+  });
   document.querySelector("#reset-data")?.addEventListener("click",()=>{if(confirm("Reset all local playlists and preferences?")){library.clear();settings.reset();state.imported=[];state.selectedIds=[];state.currentAnalysis=null;render();}});
   document.querySelector("#lrc-file")?.addEventListener("change",async(event)=>{const file=event.target.files?.[0];if(file)document.querySelector("#lrc-input").value=await file.text();});
   document.querySelector("#parse-lrc")?.addEventListener("click",()=>{

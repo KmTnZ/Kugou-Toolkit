@@ -238,6 +238,8 @@ export function createCreatorNetwork(root, options = {}) {
   canvas.addEventListener("pointercancel", onPointerUp);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("dblclick", onDoubleClick);
+  const onExternalSelect = (event) => setSelection(Number(event.detail));
+  root.addEventListener("creator-network-select", onExternalSelect);
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(root); resize();
   animation = requestAnimationFrame(tick);
@@ -253,6 +255,7 @@ export function createCreatorNetwork(root, options = {}) {
       canvas.removeEventListener("pointercancel", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("dblclick", onDoubleClick);
+      root.removeEventListener("creator-network-select", onExternalSelect);
     }
   };
 }

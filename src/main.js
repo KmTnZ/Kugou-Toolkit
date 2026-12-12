@@ -178,7 +178,7 @@ function initVennCanvas(analysis) {
       {id:ids[2],x:400,y:390,r:205,name:names[2],color:"#66d8c1"}
     ];
   })();
-  let scale=1,tx=0,ty=0,grid=false,selected=null,anim=null,raf=0;
+  let scale=1,tx=0,ty=0,grid=false,selected=null,anim=null,raf=0,highlightCanvas=null;
   const pointers=new Map();
   let gesture=null;
   const world={w:800,h:600};
@@ -193,6 +193,16 @@ function initVennCanvas(analysis) {
     const fit=Math.min(rect.width/world.w,rect.height/world.h);
     scale=fit;tx=(rect.width-world.w*scale)/2;ty=(rect.height-world.h*scale)/2;
     draw();
+  };
+  const buildHighlight=(members)=>{
+    const layer=document.createElement("canvas");layer.width=world.w;layer.height=world.h;
+    const layerCtx=layer.getContext("2d"),image=layerCtx.createImageData(world.w,world.h);
+    const wanted=regionKey(members);
+    for(let y=0;y<world.h;y++)for(let x=0;x<world.w;x++){
+      const hit=membershipAt(x+.5,y+.5);
+      if(regionKey(hit)===wanted){const offset=(y*world.w+x)*4;image.data[offset]=190;image.data[offset+1]=177;image.data[offset+2]=255;image.data[offset+3]=105;}
+    }
+    layerCtx.putImageData(image,0,0);return layer;
   };
   const bestLabelPosition=(members)=>{
     let best=null,bestScore=-1;
@@ -217,6 +227,10 @@ function initVennCanvas(analysis) {
     circles.slice(0,ids.length).forEach((c)=>{
       ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
       ctx.fillStyle=c.color;ctx.globalAlpha=.12;ctx.fill();ctx.globalAlpha=1;
+    });
+    if(selected&&highlightCanvas)ctx.drawImage(highlightCanvas,0,0);
+    circles.slice(0,ids.length).forEach((c)=>{
+      ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
       ctx.strokeStyle=c.color;ctx.lineWidth=2/scale;ctx.stroke();
     });
     ctx.font=(13/scale)+"px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
@@ -242,12 +256,13 @@ function initVennCanvas(analysis) {
   const selectAt=(x,y)=>{
     const point=screenToWorld(x,y),members=membershipAt(point.x,point.y);
     const group=matchingGroup(members);
-    if(!group){selected=null;viewButton.hidden=true;detail.hidden=true;draw();return;}
+    if(!group){selected=null;highlightCanvas=null;viewButton.hidden=true;detail.hidden=true;draw();return;}
     if(selected&&selected.group.playlistIds.join("|")===group.playlistIds.join("|")){
-      selected=null;viewButton.hidden=true;detail.hidden=true;draw();return;
+      selected=null;highlightCanvas=null;viewButton.hidden=true;detail.hidden=true;draw();return;
     }
     const target=bestLabelPosition(members);
     selected={group,members,start:performance.now(),end:performance.now()+360};
+    highlightCanvas=buildHighlight(members);
     anim={from:point,to:target};
     viewButton.hidden=false;detail.hidden=true;draw();
   };

@@ -10,10 +10,11 @@ export async function fetchLyrics(track, options = {}) {
   if (!artist) throw new TypeError("An artist name is required to look up lyrics.");
 
   const baseUrl = options.baseUrl ?? "https://api.lyrics.ovh/v1";
+  const fetcher = options.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 12000);
   try {
-    const response = await fetch(
+    const response = await fetcher(
       baseUrl.replace(/\/$/, "") + "/" + encodePath(artist) + "/" + encodePath(track.title),
       { method: "GET", headers: { Accept: "application/json" }, signal: controller.signal }
     );

@@ -77,6 +77,11 @@ function playlists() {
   });
   return combined;
 }
+function playlistCountLabel(playlist) {
+  const loaded = Number(playlist.trackCount) || 0;
+  const reported = Number(playlist.reportedTrackCount) || loaded;
+  return reported > loaded ? loaded + " loaded / " + reported + " total" : loaded + " tracks";
+}
 function isPlaylistInLibrary(playlist, records = library.list()) {
   const firstTrackKey = (item) => {
     const track = item.tracks?.[0];
@@ -125,7 +130,7 @@ function empty(title, description) {
   return '<div class="empty-state"><span class="empty-symbol">♫</span><h3>' + title + '</h3><p>' + description + '</p></div>';
 }
 function playlistCard(item, index) {
-  return '<article class="playlist-card"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="playlist-card-info"><strong>' + esc(item.name) + '</strong><span>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</span></div><span class="playlist-card-arrow">›</span></article>';
+  return '<article class="playlist-card"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="playlist-card-info"><strong>' + esc(item.name) + '</strong><span>' + playlistCountLabel(item) + ' · ' + esc(item.provider || "Imported") + '</span></div><span class="playlist-card-arrow">›</span></article>';
 }
 function overview() {
   const items = playlists();
@@ -151,7 +156,7 @@ function analyzer() {
   const rows = items.map((item, index) => {
     const id = item.sourceId || "index-" + index;
     const saved = isPlaylistInLibrary(item, savedRecords);
-    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + (saved ? ' · In Library' : '') + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
+    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + playlistCountLabel(item) + ' · ' + esc(item.provider || "Imported") + (saved ? ' · In Library' : '') + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
   }).join("");
   return '<section class="intro-row"><div><p class="eyebrow">PLAYLIST ANALYZER</p><h2>Connect. Compare. Discover.</h2><p>Add Kugou playlist links or import JSON files. Every source is added to the queue automatically.</p></div></section>' +
     '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste links on separate lines, then select Connect. Use Ctrl/⌘ + Enter as a shortcut.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><textarea id="playlist-url-input" rows="2" inputmode="url" autocomplete="url" placeholder="Paste a Kugou playlist link&#10;Add multiple links on separate lines" aria-label="Kugou playlist URLs">' + esc(state.importInput) + '</textarea><button class="button button-primary" id="connect-playlist" ' + (state.importing ? 'disabled data-loading="true"' : '') + '>' + (state.importing ? 'Connecting' : 'Connect') + '</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p>' + (state.importStatus.length ? '<div class="import-status-list" aria-live="polite">' + state.importStatus.map((item) => '<div class="import-status-item" data-status="' + item.status + '"><span>' + esc(item.url) + '</span><strong>' + esc(item.message) + '</strong></div>').join('') + '</div>' : '') + '<div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
@@ -699,7 +704,7 @@ function stylesPage() {
 }
 function libraryPage() {
   const records = library.list();
-  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + record.playlist.trackCount + ' tracks · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
+  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + playlistCountLabel(record.playlist) + ' · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
   return '<section class="intro-row"><div><p class="eyebrow">YOUR COLLECTION</p><h2>A home for your saved playlists.</h2><p>Saved playlists stay in this browser. Open a playlist, inspect its tracks, or export its data.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import playlists</button></section><section class="panel"><div class="panel-heading"><div><h3>Saved playlists</h3><p>' + records.length + ' item(s) in your library</p></div><button class="button button-quiet" id="clear-library" ' + (records.length ? "" : "disabled") + '>Clear library</button></div>' + (records.length ? '<div class="library-list">' + rows + '</div>' : empty("No saved playlists","Use the Playlist Analyzer to import and save your first playlist.")) + '</section><div id="library-track-slot"></div>';
 }
 function settingsPage() {

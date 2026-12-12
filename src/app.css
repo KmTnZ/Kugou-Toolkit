@@ -260,7 +260,7 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
 @media(max-width:520px){.network-group-select{max-width:88px;min-width:68px;padding:6px 18px 6px 6px;font-size:9px}}
 
 
-/* Viewport-bounded list regions: long collections scroll inside their own panel. */
+/* Scrollable list regions are sized by live viewport measurement in main.js. */
 .viewport-list-scroll,
 .table-wrap,
 .selection-list,
@@ -268,26 +268,20 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
 .artist-grid,
 .membership-list,
 .genre-list {
-  max-height: min(58dvh, calc(100dvh - 300px), 520px);
+  height: auto;
+  max-height: none;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   padding-right: 4px;
-  min-height: 0;
 }
-.table-wrap {
-  overflow-x: auto;
-}
-.artist-grid {
-  align-content: start;
-  grid-auto-rows: max-content;
-}
+.table-wrap { overflow-x: auto; }
+.artist-grid { align-content: start; grid-auto-rows: max-content; }
 .membership-list,
 .selection-list,
 .library-list,
-.genre-list {
-  align-content: start;
-}
+.genre-list { align-content: start; }
 @media (max-width: 720px) {
   .viewport-list-scroll,
   .table-wrap,
@@ -295,10 +289,7 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   .library-list,
   .artist-grid,
   .membership-list,
-  .genre-list {
-    max-height: min(54dvh, calc(100dvh - 260px), 460px);
-    padding-right: 3px;
-  }
+  .genre-list { padding-right: 3px; }
 }
 
 /* Keep this viewport-list update on the latest Pages build. */

@@ -64,6 +64,8 @@ function normalizeRawTrack(raw, index) {
     durationMs: Number.isFinite(Number(durationMs)) && durationMs !== null ? Number(durationMs) : null,
     isrc: asText(raw.isrc) || null,
     identifiers,
+    producers: firstValue(raw, ["producers", "producer", "composer", "arranger"]),
+    coverUrl: asText(firstValue(raw, ["coverUrl", "cover", "img", "image", "albumArt"])) || null,
     genres: Array.isArray(raw.genres) ? raw.genres : Array.isArray(raw.tags) ? raw.tags : [],
     styleEvidence: Array.isArray(raw.styleEvidence) ? raw.styleEvidence : []
   };

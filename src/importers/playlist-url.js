@@ -25,7 +25,9 @@ export function parseKugouPlaylistUrl(value) {
     throw new TypeError("This URL is not on a supported Kugou domain.");
   }
 
-  const pathMatch = url.pathname.match(/(?:playlist|songlist|yy/special)\/(\d+)/i);
+  const pathMatch =
+    url.pathname.match(/(?:playlist|songlist)\/(\d+)/i) ??
+    url.pathname.match(/yy\/special\/(\d+)/i);
   const queryId = url.searchParams.get("id") ?? url.searchParams.get("listid");
   const playlistId = pathMatch?.[1] ?? queryId;
 

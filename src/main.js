@@ -2,6 +2,7 @@ import { APPLICATION_NAVIGATION } from "./core/navigation.js";
 import { createLibraryStore } from "./core/library-store.js";
 import { createSettingsStore } from "./core/settings-store.js";
 import { parsePlaylistJson } from "./importers/playlist-json.js";
+import { fetchKugouPlaylist } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
 import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
 import { parseLrc, shiftLrc, stringifyLrc } from "./lyrics/lrc.js";
@@ -55,8 +56,9 @@ function download(filename, content, type) {
 function go(page) { state.page = page; render(); }
 function nav() {
   return APPLICATION_NAVIGATION.map((item) => {
-    const glyph = { overview:"◫", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙" }[item.id];
-    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button"><span class="nav-glyph">' + glyph + '</span><span>' + item.label + '</span></button>';
+    const glyph = { overview:"⌂", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙", lyrics:"♫" }[item.id];
+    if (["library","settings"].includes(item.id)) return "";
+    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph + '</span><span>' + item.label + '</span></button>';
   }).join("");
 }
 function empty(title, description) {
@@ -68,15 +70,15 @@ function playlistCard(item, index) {
 function overview() {
   const items = playlists();
   const tracks = items.reduce((sum, item) => sum + item.trackCount, 0);
-  return '<section class="welcome-block"><div><p class="eyebrow">YOUR MUSIC, ORGANIZED</p><h2>A clearer view of your music library.</h2><p>Bring playlists together, compare collections, and explore the metadata behind your tracks.</p></div><button class="button button-primary" data-page="playlist-analyzer">Open Playlist Analyzer ↗</button></section>' +
-    '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists in workspace</span><strong>' + items.length + '</strong><span class="stat-foot">Imported and saved</span></article><article class="stat-card"><span class="stat-label">Track entries</span><strong>' + tracks + '</strong><span class="stat-foot">Order and duplicates preserved</span></article><article class="stat-card"><span class="stat-label">Saved playlists</span><strong>' + library.list().length + '</strong><span class="stat-foot">Stored in this browser</span></article></section>' +
+  return '<section class="welcome-block"><div><p class="eyebrow">MUSIC TOOLS</p><h2>Useful tools for your playlists.</h2><p>Connect a Kugou playlist or import a file, compare collections, and explore the sounds behind your music.</p></div><button class="button button-primary" data-page="playlist-analyzer">Open Analyzer ↗</button></section>' +
+    '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists available</span><strong>' + items.length + '</strong><span class="stat-foot">Imported and saved</span></article><article class="stat-card"><span class="stat-label">Track entries</span><strong>' + tracks + '</strong><span class="stat-foot">Order and duplicates preserved</span></article><article class="stat-card"><span class="stat-label">Saved locally</span><strong>' + library.list().length + '</strong><span class="stat-foot">Stored in this browser</span></article></section>' +
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TOOLS</p><h2>Explore your collection</h2></div></div><div class="tool-grid">' +
     tool("≋","purple","Playlist Analyzer","Compare playlists, find overlaps, and export results.","playlist-analyzer") +
     tool("◉","orange","Music Style Analysis","Explore genre distribution and artist relationships.","music-style-analysis") +
     tool("▤","blue","Library","Keep imported playlists together in one place.","library") +
     tool("≡","green","Lyrics","Read, adjust, and convert timestamped LRC files.","lyrics") +
     '</div></section><section class="section-block"><div class="section-heading"><div><p class="eyebrow">RECENT</p><h2>Recently added playlists</h2></div><button class="text-link" data-page="library">View library →</button></div>' +
-    (items.length ? '<div class="playlist-card-list">' + items.slice(-4).reverse().map(playlistCard).join("") + '</div>' : empty("No playlists yet","Import a playlist JSON file to begin working with your collection.")) + '</section>';
+    (items.length ? '<div class="playlist-card-list">' + items.slice(-4).reverse().map(playlistCard).join("") + '</div>' : empty("No playlists yet","Connect a Kugou playlist or import a JSON file to begin.")) + '</section>';
 }
 function tool(icon, color, name, description, page) {
   return '<button class="tool-card" data-page="' + page + '"><span class="tool-icon ' + color + '">' + icon + '</span><strong>' + name + '</strong><span>' + description + '</span><b>Open tool ↗</b></button>';
@@ -87,7 +89,8 @@ function analyzer() {
     const id = item.sourceId || "index-" + index;
     return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
   }).join("");
-  return '<section class="intro-row"><div><p class="eyebrow">COMPARE &amp; UNDERSTAND</p><h2>Bring your playlists into one view.</h2><p>Import playlist data from JSON files, select two or more collections, and inspect how they relate.</p></div><label class="button button-primary file-button">Import playlist JSON<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label></section>' +
+  return '<section class="intro-row"><div><p class="eyebrow">PLAYLIST ANALYZER</p><h2>Connect. Compare. Discover.</h2><p>Add Kugou playlist links or import JSON files. Every source is added to the queue automatically.</p></div></section>' +
+    '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste one or more Kugou playlist links. Press Enter or paste to add.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><input id="playlist-url-input" type="url" inputmode="url" autocomplete="url" placeholder="https://www.kugou.com/songlist/..." aria-label="Kugou playlist URL"><button class="button button-primary" id="connect-playlist">Connect</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p><div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
     '<section class="panel"><div class="panel-heading"><div><h3>Playlist queue</h3><p>' + items.length + ' playlist(s) available for analysis</p></div><button class="button button-quiet" id="clear-imports">Clear imported</button></div>' +
     (items.length ? '<div class="selection-list">' + rows + '</div>' : empty("Your queue is empty","Import one or more playlist JSON files to start.")) +
     '<div class="panel-actions"><span class="selection-hint">Select at least two playlists to compare.</span><button class="button button-primary" id="run-analysis" ' + (state.selectedIds.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
@@ -140,7 +143,7 @@ function render() {
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
   const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Lyrics";
   const content = ({ overview, "playlist-analyzer": analyzer, "music-style-analysis": stylesPage, library: libraryPage, settings: settingsPage, lyrics: lyricsPage })[page]();
-  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">WORKSPACE</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Local workspace</span></div><span class="version-label">Version 0.1</span></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC WORKSPACE</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library">Library <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
+  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div><button class="utility-nav" data-page="library" title="Saved playlists"><span class="nav-glyph">▤</span><span>Saved playlists</span></button><button class="utility-nav" data-page="settings" title="Settings"><span class="nav-glyph">⚙</span><span>Settings</span></button></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
 }
@@ -155,13 +158,44 @@ function showTracks(playlist, slot) {
   });
   slot.querySelector("#export-playlist").addEventListener("click", () => download(createExportFilename(playlist.name,"json"),exportPlaylist(playlist,"json"),"application/json"));
 }
+async function importKugouUrls(raw) {
+  const urls = [...new Set(String(raw || "").split(/[\\n\\r\\t ]+/).map((value) => value.trim()).filter(Boolean))];
+  if (!urls.length) return;
+  for (const url of urls) {
+    try {
+      const playlist = await fetchKugouPlaylist(url);
+      const duplicate = state.imported.some((item) => item.sourceId && item.sourceId === playlist.sourceId);
+      if (duplicate) notify("This playlist is already in the queue.", "info");
+      else {
+        state.imported.push(playlist);
+        notify("Connected: " + playlist.name, "success");
+      }
+    } catch (error) { notify(error.message, "error"); }
+  }
+  const input = document.querySelector("#playlist-url-input");
+  if (input) input.value = "";
+  render();
+}
 function bindEvents() {
+  const urlInput = document.querySelector("#playlist-url-input");
+  const connectButton = document.querySelector("#connect-playlist");
+  connectButton?.addEventListener("click", () => importKugouUrls(urlInput?.value));
+  urlInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); importKugouUrls(urlInput.value); }
+  });
+  urlInput?.addEventListener("paste", () => setTimeout(() => {
+    const value = urlInput.value;
+    if (/[\\n\\r]/.test(value)) importKugouUrls(value);
+  }, 0));
   document.querySelector("#playlist-files")?.addEventListener("change", async (event) => {
     for (const file of [...event.target.files]) {
       try {
         const parsed = parsePlaylistJson(await file.text(), { fallbackName: file.name.replace(/\.json$/i,"") });
-        state.imported.push(...parsed);
-        notify("Imported " + parsed.length + " playlist(s) from " + file.name, "success");
+        const fresh = parsed.filter((playlist) => !state.imported.some((item) =>
+          (playlist.sourceId && item.sourceId === playlist.sourceId) || (item.name === playlist.name && item.trackCount === playlist.trackCount)
+        ));
+        state.imported.push(...fresh);
+        notify(fresh.length ? "Imported " + fresh.length + " playlist(s) from " + file.name : "This file contains playlists already in the queue.", fresh.length ? "success" : "info");
       } catch (error) { notify(file.name + ": " + error.message, "error"); }
     }
     render();

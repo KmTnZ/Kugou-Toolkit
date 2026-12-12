@@ -180,7 +180,7 @@ function bindEvents() {
   const connectButton = document.querySelector("#connect-playlist");
   connectButton?.addEventListener("click", () => importKugouUrls(urlInput?.value));
   urlInput?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && (!event.shiftKey || event.ctrlKey || event.metaKey)) { if (event.ctrlKey || event.metaKey || !urlInput.value.includes("\\n")) { event.preventDefault(); importKugouUrls(urlInput.value); } }
+    if (event.key === "Enter" && (!event.shiftKey || event.ctrlKey || event.metaKey)) { if (event.ctrlKey || event.metaKey || !urlInput.value.includes("\n")) { event.preventDefault(); importKugouUrls(urlInput.value); } }
   });
   urlInput?.addEventListener("paste", () => setTimeout(() => {
     const value = urlInput.value;

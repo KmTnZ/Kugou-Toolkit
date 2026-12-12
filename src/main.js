@@ -164,30 +164,54 @@ function showTracks(playlist, slot) {
 }
 async function importKugouUrls(raw) {
   const urls = [...new Set(String(raw || "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean))];
-  if (!urls.length) return;
-  for (const url of urls) {
-    try {
-      const playlist = await fetchKugouPlaylist(url);
-      const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
-      if (duplicate) notify("This playlist is already in the queue.", "info");
-      else {
-        state.imported.push(playlist);
-        notify("Connected: " + playlist.name, "success");
-      }
-    } catch (error) { notify(error.message, "error"); }
+  if (!urls.length) {
+    notify("Paste a Kugou playlist link first.", "error");
+    return;
   }
+  const button = document.querySelector("#connect-playlist");
   const input = document.querySelector("#playlist-url-input");
-  if (input) input.value = "";
-  render();
+  if (button?.disabled) return;
+  const originalLabel = button?.textContent || "Connect";
+  if (button) { button.disabled = true; button.textContent = "Connecting…"; }
+  if (input) input.disabled = true;
+  let added = 0;
+  let failed = 0;
+  try {
+    for (let index = 0; index < urls.length; index += 1) {
+      if (button) button.textContent = urls.length > 1 ? "Connecting " + (index + 1) + "/" + urls.length + "…" : "Connecting…";
+      try {
+        // Use the resolver contract from the verified Kugou Playlist Exporter example.
+        const playlist = await fetchKugouPlaylist(urls[index]);
+        const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
+        if (duplicate) notify("This playlist is already in the queue.", "info");
+        else {
+          state.imported.push(playlist);
+          added += 1;
+          notify("Connected: " + playlist.name, "success");
+        }
+      } catch (error) {
+        failed += 1;
+        notify(error?.message || "Playlist connection failed.", "error");
+      }
+    }
+  } finally {
+    if (button) { button.disabled = false; button.textContent = originalLabel; }
+    if (input) input.disabled = false;
+    if (added > 0 && input) input.value = "";
+    render();
+    if (added === 0 && failed === 0) notify("No new playlist was added.", "info");
+  }
 }
 function bindEvents() {
   const urlInput = document.querySelector("#playlist-url-input");
   const connectButton = document.querySelector("#connect-playlist");
   connectButton?.addEventListener("click", () => importKugouUrls(urlInput?.value));
   urlInput?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && (!event.shiftKey || event.ctrlKey || event.metaKey)) { if (event.ctrlKey || event.metaKey || !urlInput.value.includes("\n")) { event.preventDefault(); importKugouUrls(urlInput.value); } }
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      importKugouUrls(urlInput.value);
+    }
   });
-  urlInput?.addEventListener("paste", () => setTimeout(() => importKugouUrls(urlInput.value), 0));
   document.querySelector("#playlist-files")?.addEventListener("change", async (event) => {
     for (const file of [...event.target.files]) {
       try {

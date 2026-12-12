@@ -19,7 +19,7 @@ export function createCreatorNetwork(root, options = {}) {
   const neighbors = new Set();
   const connectedEdges = new Set();
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  let motionMode = ["soft", "silk"].includes(options.motionMode) ? "soft" : "plastic";
+  let motionMode = ["plastic", "elastic"].includes(options.motionMode) ? "plastic" : "soft";
   const initialPositions = nodes.map((node) => ({ x: node.x, y: node.y }));
 
   function resize() {
@@ -121,9 +121,6 @@ export function createCreatorNetwork(root, options = {}) {
     });
     const zoomLabel = root.querySelector(".network-zoom-level");
     if (zoomLabel) zoomLabel.textContent = Math.round(scale * 100) + "%";
-    ctx.fillStyle = "rgba(150,160,184,.75)";
-    ctx.font = "10px system-ui, sans-serif"; ctx.textAlign = "left";
-    ctx.fillText("Drag nodes · Pinch or scroll to zoom · Drag empty space to pan", 12, height - 13);
   }
 
   function tick(time) {

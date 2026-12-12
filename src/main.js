@@ -899,7 +899,7 @@ function bindEvents() {
       const graph=JSON.parse(networkRoot.dataset.network||"{}");
       const groupIndex=(graph.groups||[]).findIndex((members)=>members.includes(creatorIndex));
       const selector=networkRoot.querySelector("[data-network-group]");
-      if(groupIndex>=0&&selector){selector.value=String(groupIndex);selector.dispatchEvent(new Event("change"));const localIndex=graph.groups[groupIndex].indexOf(creatorIndex);activeCreatorNetwork?.selectNode(localIndex);}
+      if(groupIndex>=0&&selector){const groupChanged=Number(selector.value)!==groupIndex;if(groupChanged){selector.value=String(groupIndex);selector.dispatchEvent(new Event("change"));}const localIndex=graph.groups[groupIndex].indexOf(creatorIndex);activeCreatorNetwork?.selectNode(localIndex);}
     }
     const saved=library.list().map((record)=>record.playlist);
     const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[Number(button.dataset.creatorIndex)];

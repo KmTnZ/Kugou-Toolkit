@@ -57,3 +57,10 @@
   .panel{padding:14px}
   .file-import-row{align-items:flex-start;flex-direction:column}
 }
+
+.track-id-lookup{margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised)}
+.track-id-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.track-id-item{display:flex;min-width:0;flex-direction:column;gap:4px;padding:9px;border-radius:9px;background:var(--surface)}
+.track-id-label{font-size:10px;color:var(--muted)}
+.track-id-value{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:420px){.track-id-result{grid-template-columns:minmax(0,1fr)}}

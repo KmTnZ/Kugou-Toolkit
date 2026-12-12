@@ -75,6 +75,15 @@ export function renderTrackList(container, input, onTrackSelect) {
     sortSelect.append(option);
   });
 
+  const syncToolbar = () => {
+    searchInput.hidden = !searchOpen;
+    sortSelect.hidden = !sortOpen;
+    searchButton.setAttribute("aria-expanded", String(searchOpen));
+    searchButton.setAttribute("aria-pressed", String(searchOpen));
+    sortButton.setAttribute("aria-expanded", String(sortOpen));
+    sortButton.setAttribute("aria-pressed", String(sortOpen || sortOrder === "title"));
+  };
+
   actions.append(searchButton, sortButton);
   toolbar.append(searchInput, sortSelect, actions);
   const scroll = makeElement("div", "track-list-scroll");
@@ -126,32 +135,36 @@ export function renderTrackList(container, input, onTrackSelect) {
   };
 
   searchButton.addEventListener("click", () => {
-    searchOpen = !searchOpen;
-    searchInput.hidden = !searchOpen;
-    searchButton.setAttribute("aria-expanded", String(searchOpen));
-    searchButton.setAttribute("aria-pressed", String(searchOpen));
-    if (searchOpen) searchInput.focus();
-    else {
-      query = "";
-      searchInput.value = "";
-      renderRows();
+    if (searchOpen) {
+      searchOpen = false;
+    } else {
+      searchOpen = true;
+      sortOpen = false;
     }
+    syncToolbar();
+    if (searchOpen) searchInput.focus();
   });
+
   searchInput.addEventListener("input", () => {
     query = searchInput.value;
     renderRows();
   });
+
   sortButton.addEventListener("click", () => {
-    sortOpen = !sortOpen;
-    sortSelect.hidden = !sortOpen;
-    sortButton.setAttribute("aria-expanded", String(sortOpen));
+    if (sortOpen) {
+      sortOpen = false;
+    } else {
+      sortOpen = true;
+      searchOpen = false;
+    }
+    syncToolbar();
     if (sortOpen) sortSelect.focus();
   });
+
   sortSelect.addEventListener("change", () => {
     sortOrder = sortSelect.value;
     sortOpen = false;
-    sortSelect.hidden = true;
-    sortButton.setAttribute("aria-pressed", String(sortOrder === "title"));
+    syncToolbar();
     sortButton.title = sortOrder === "title" ? "Sorted by title · Change order" : "Sort tracks";
     renderRows();
   });

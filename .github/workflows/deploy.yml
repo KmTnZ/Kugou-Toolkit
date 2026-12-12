@@ -24,6 +24,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -33,6 +38,7 @@ jobs:
           cp index.html _site/
           cp -R src assets _site/
           touch _site/.nojekyll
+          npx --yes esbuild@0.25.0 src/main.js --bundle --format=esm --target=es2022 --outfile=_site/assets/app.bundle.js
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v4

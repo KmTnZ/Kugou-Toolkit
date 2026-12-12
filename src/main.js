@@ -150,7 +150,7 @@ function vennMarkup(result) {
       const inner = aInsideB ? a : b;
       const outerName = aInsideB ? names[1] : names[0];
       const innerName = aInsideB ? names[0] : names[1];
-      graphic = '<svg viewBox="0 0 520 260" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-b" cx="260" cy="130" r="105"/><circle class="venn-circle venn-a" cx="260" cy="130" r="57"/><text class="venn-set-label" x="260" y="42" text-anchor="middle">' + label(outerName) + '</text><text class="venn-set-label" x="260" y="126" text-anchor="middle">' + label(innerName) + '</text>' + region([inner],260,151) + region([outer],260,225) + '</svg>';
+      graphic = '<svg viewBox="0 0 520 260" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-b" cx="260" cy="130" r="105"/><circle class="venn-circle venn-a" cx="260" cy="130" r="57"/><text class="venn-set-label" x="260" y="42" text-anchor="middle">' + label(outerName) + '</text><text class="venn-set-label" x="260" y="126" text-anchor="middle">' + label(innerName) + '</text>' + region([inner,outer],260,151) + region([outer],260,225) + '</svg>';
     } else if (shared === 0) {
       graphic = '<svg viewBox="0 0 520 250" role="img" aria-label="Disjoint sets"><circle class="venn-circle venn-a" cx="145" cy="130" r="78"/><circle class="venn-circle venn-b" cx="375" cy="130" r="78"/><text class="venn-set-label" x="145" y="30" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="375" y="30" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],145,135) + region([b],375,135) + '</svg>';
     } else {
@@ -159,10 +159,12 @@ function vennMarkup(result) {
     return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Exact track membership across both playlists</p></div></div><div class="venn-visual">' + graphic + '</div><div class="venn-legend"><span><i class="venn-dot venn-left"></i>' + label(names[0]) + '</span><span><i class="venn-dot venn-right"></i>' + label(names[1]) + '</span></div></section>';
   }
 
+  let threeSetOverview = "";
   if (ids.length >= 3) {
     const [a,b,c] = ids;
     const graphic = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
-    return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Three-set overview · exact counts by membership</p></div></div><div class="venn-visual">' + graphic + '</div>' + (ids.length > 3 ? '<p class="venn-note">The diagram previews the first three playlists. The complete intersection matrix below includes every selected playlist.</p>' : '') + '</section>';
+    threeSetOverview = '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Three-set overview · exact counts by membership</p></div></div><div class="venn-visual">' + graphic + '</div>' + (ids.length > 3 ? '<p class="venn-note">The diagram previews the first three playlists. The complete intersection matrix below includes every selected playlist.</p>' : '') + '</section>';
+    if (ids.length === 3) return threeSetOverview;
   }
 
   // For four or more sets, the complete UpSet-style matrix supplements the three-set overview.
@@ -174,7 +176,7 @@ function vennMarkup(result) {
     const members = group.playlistIds.map((id) => label(names[ids.indexOf(id)] || id)).join(" ∩ ");
     return '<tr><td class="set-intersection-name">' + (members || "—") + '</td>' + dots + '<td class="set-count">' + group.trackCount + '</td></tr>';
   }).join("");
-  return '<section class="venn-section"><div class="section-heading"><div><h4>Set intersections</h4><p>Membership matrix · ' + ids.length + ' playlists · ' + total + ' unique tracks</p></div></div><div class="set-matrix-wrap"><table class="set-matrix"><thead><tr><th>Intersection</th>' + head + '<th>Tracks</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+  return threeSetOverview + '<section class="venn-section"><div class="section-heading"><div><h4>Set intersections</h4><p>Membership matrix · ' + ids.length + ' playlists · ' + total + ' unique tracks</p></div></div><div class="set-matrix-wrap"><table class="set-matrix"><thead><tr><th>Intersection</th>' + head + '<th>Tracks</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
 }
 function analysisMarkup(result) {
   const pairs = result.pairwise.map((pair) => {

@@ -45,6 +45,13 @@ window.addEventListener("popstate", restoreHistory);
 history.replaceState({ ...(history.state || {}), [HISTORY_MARKER]: { page: state.page, layer: "page" } }, "", location.href);
 const app = document.querySelector("#app");
 const dialog = createTrackDetailDialog({
+  onOpen: () => {
+    if (history.state?.[HISTORY_MARKER]?.layer !== "track-list") writeHistory("track-list");
+    writeHistory("track-dialog");
+  },
+  onClose: (reason) => {
+    if (reason !== "history" && history.state?.[HISTORY_MARKER]?.layer === "track-dialog") history.back();
+  },
   loadGenres: async (track) => {
     const known = [...track.genres, ...track.styleEvidence.map((item) => item.label)];
     if (known.length) return known;
@@ -103,8 +110,8 @@ function download(filename, content, type) {
 }
 function go(page) {
   if (!page || page === state.page) return;
-  writeHistory("page");
   state.page = page;
+  writeHistory("page");
   render();
 }
 function nav() {
@@ -745,9 +752,14 @@ async function importKugouUrls(raw) {
     state.importStatus[index].status = "loading";
     state.importStatus[index].message = "Connecting";
     render();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
     try {
       // Resolve each URL independently and publish it as soon as it succeeds.
-      const playlist = await fetchKugouPlaylist(urls[index]);
+      const playlist = await fetchKugouPlaylist(urls[index], {
+        signal: controller.signal,
+        timeoutMs: 20000
+      });
       const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
       if (duplicate) {
         state.importStatus[index].status = "duplicate";
@@ -758,8 +770,15 @@ async function importKugouUrls(raw) {
         state.importStatus[index].message = "Added · " + playlist.name;
       }
     } catch (error) {
-      state.importStatus[index].status = "error";
-      state.importStatus[index].message = error?.message || "Connection failed";
+      if (controller.signal.aborted) {
+        state.importStatus[index].status = "timeout";
+        state.importStatus[index].message = "Timeout · API did not respond within 20 seconds";
+      } else {
+        state.importStatus[index].status = "error";
+        state.importStatus[index].message = error?.message || "Connection failed";
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
     render();
   }

@@ -15,7 +15,10 @@ function optionalText(value, fieldName) {
 export function parseContributorNames(value) {
   if (value === undefined || value === null || value === "") return Object.freeze([]);
   const rawNames = Array.isArray(value) ? value : [value];
-  const names = rawNames.flatMap((raw) => typeof raw === "string" ? raw.split(/[、,，;；/|]+/u).map((name) => name.trim()).filter(Boolean) : []);
+  const names = rawNames.flatMap((raw) => {
+    const text = typeof raw === "string" ? raw : raw && typeof raw === "object" ? raw.name ?? raw.producer_name ?? raw.artist_name : "";
+    return typeof text === "string" ? text.split(/[、,，;；/|]+/u).map((name) => name.trim()).filter(Boolean) : [];
+  });
   return Object.freeze([...new Set(names)]);
 }
 function normalizeArtists(value) {

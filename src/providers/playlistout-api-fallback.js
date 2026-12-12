@@ -76,8 +76,8 @@ export async function fetchPlaylistOutResolved(input, options = {}) {
   }
 
   const envelope = payload.data;
-  if (envelope?.kind !== "playlist" || envelope?.platform !== "kugou") {
-    throw new Error("The resolver did not return a Kugou playlist.");
+  if (envelope?.kind !== "playlist" || envelope?.platform !== (options.platform || "kugou")) {
+    throw new Error("The resolver did not return a " + (options.platform || "kugou") + " playlist.");
   }
 
   const result = envelope.result;

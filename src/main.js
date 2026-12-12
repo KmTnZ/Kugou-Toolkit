@@ -730,7 +730,18 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 let viewportListFitFrame = 0;
+let viewportListFitTimer = 0;
+let lastViewportListFitAt = 0;
 let viewportListResizeObserver = null;
+function viewportListFitInterval() {
+  const cores = Number(navigator.hardwareConcurrency) || 0;
+  const memory = Number(navigator.deviceMemory) || 0;
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const slowConnection = connection?.saveData || ["slow-2g", "2g"].includes(connection?.effectiveType);
+  if (slowConnection || (cores > 0 && cores <= 4) || (memory > 0 && memory <= 4)) return 120;
+  if ((cores > 0 && cores <= 8) || (memory > 0 && memory <= 8) || connection?.effectiveType === "3g") return 80;
+  return 48;
+}
 function fitViewportLists() {
   const selectors = ".viewport-list-scroll, .table-wrap, .selection-list, .library-list, .artist-grid, .membership-list, .genre-list, .track-list-scroll, .venn-track-list, .lrc-preview";
   const lists = document.querySelectorAll(selectors);
@@ -754,11 +765,20 @@ function fitViewportLists() {
   });
 }
 function scheduleViewportListFit() {
-  if (viewportListFitFrame) cancelAnimationFrame(viewportListFitFrame);
-  viewportListFitFrame = requestAnimationFrame(() => {
-    viewportListFitFrame = 0;
-    fitViewportLists();
-  });
+  if (viewportListFitFrame || viewportListFitTimer) return;
+  const now = performance.now();
+  const interval = viewportListFitInterval();
+  const delay = lastViewportListFitAt ? Math.max(0, interval - (now - lastViewportListFitAt)) : 0;
+  const run = () => {
+    viewportListFitTimer = 0;
+    viewportListFitFrame = requestAnimationFrame(() => {
+      viewportListFitFrame = 0;
+      lastViewportListFitAt = performance.now();
+      fitViewportLists();
+    });
+  };
+  if (delay > 0) viewportListFitTimer = window.setTimeout(run, delay);
+  else run();
 }
 let viewportListMutationObserver = null;
 function observeViewportLists() {

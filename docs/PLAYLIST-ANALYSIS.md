@@ -1,6 +1,14 @@
 # Playlist Analysis
 
-The playlist analysis engine compares normalized playlist records without changing their source data.
+The Playlist Analyzer accepts supported Kugou playlist URLs and JSON playlist files. Imported playlists are placed in a comparison queue and can be analyzed without first saving them to browser storage.
+
+## URL Import
+
+Numeric Kugou playlist IDs are resolved through the public mobile playlist endpoint. The browser importer maps returned track names, artists, durations, hashes, and available artwork into the internal playlist model.
+
+Some Kugou share links use global collection IDs rather than numeric special IDs. Those links are recognized, but the direct browser importer does not currently resolve them. JSON import remains available for those playlists.
+
+Direct provider access depends on Kugou's endpoint availability and browser cross-origin policy. A provider or network error is reported in the interface rather than silently creating an empty playlist.
 
 ## Track Matching
 
@@ -13,14 +21,7 @@ Text normalization handles Unicode compatibility forms, letter case, punctuation
 
 ## Comparison Metrics
 
-For every playlist pair, the engine returns:
-
-- Shared unique track count
-- Tracks unique to the left playlist
-- Tracks unique to the right playlist
-- Jaccard track similarity
-- Shared artist count
-- Jaccard artist similarity
+For every playlist pair, the engine returns shared unique track count, tracks unique to each playlist, Jaccard track similarity, shared artist count, and Jaccard artist similarity.
 
 Similarity is calculated as the size of the intersection divided by the size of the union. Repeated entries do not inflate set similarity.
 
@@ -34,4 +35,4 @@ Repeated occurrences within an individual playlist are reported separately. The 
 
 ## Limitations
 
-The engine does not fetch playlist URLs or call external music services. Provider adapters must retrieve and normalize source data before analysis. Similarity is based on available track identities and should not be interpreted as a subjective measure of musical similarity.
+Similarity is based on available track identities and should not be interpreted as a subjective measure of musical similarity. Provider access can change independently of the analysis engine.

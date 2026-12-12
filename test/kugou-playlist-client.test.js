@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchKugouPlaylist } from "../src/providers/kugou-playlist-client.js";
+import { fetchKugouPlaylist, fetchKugouTrackDetails } from "../src/providers/kugou-playlist-client.js";
 
 test("resolves a complete Kugou share link through the public resolver", async () => {
   let requestedUrl;
@@ -69,4 +69,46 @@ test("reports resolver errors instead of pretending an ID-only import succeeded"
 
 test("rejects empty input before making a network request", async () => {
   await assert.rejects(fetchKugouPlaylist("  "), /Paste a Kugou playlist link/);
+});
+
+
+test("loads Kugou song metadata using the track hash ID", async () => {
+  let requestedUrl;
+  const details = await fetchKugouTrackDetails({
+    identifiers: [{ provider: "kugou-hash", id: "CB7EE97F4CC11C4EA7A1FA4B516A5D97" }]
+  }, {
+    fetch: async (url) => {
+      requestedUrl = new URL(url);
+      return {
+        ok: true,
+        text: async () => JSON.stringify({
+          errcode: 0,
+          hash: "CB7EE97F4CC11C4EA7A1FA4B516A5D97",
+          songName: "Signal",
+          singerName: "Artist",
+          albumName: "Night Drive",
+          timeLength: 200,
+          imgUrl: "https://example.com/cover.jpg",
+          bitRate: 320
+        })
+      };
+    }
+  });
+
+  assert.equal(requestedUrl.hostname, "m.kugou.com");
+  assert.equal(requestedUrl.pathname, "/app/i/getSongInfo.php");
+  assert.equal(requestedUrl.searchParams.get("cmd"), "playInfo");
+  assert.equal(requestedUrl.searchParams.get("hash"), "CB7EE97F4CC11C4EA7A1FA4B516A5D97");
+  assert.equal(details.title, "Signal");
+  assert.equal(details.artists, "Artist");
+  assert.equal(details.album, "Night Drive");
+  assert.equal(details.durationMs, 200000);
+  assert.equal(details.bitRate, 320);
+});
+
+test("requires a Kugou hash before requesting song details", async () => {
+  await assert.rejects(
+    fetchKugouTrackDetails({ identifiers: [{ provider: "kugou-song-id", id: "12345" }] }),
+    /32-character Kugou hash ID/
+  );
 });

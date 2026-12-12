@@ -8,12 +8,13 @@ test("defines the five primary application navigation sections", () => {
   ]);
 });
 
-test("keeps Lyrics as an independent feature module", () => {
-  assert.ok(FEATURE_MODULES.some((item) => item.id === "lyrics"));
+test("does not expose a standalone Lyrics editor", () => {
+  assert.equal(FEATURE_MODULES.some((item) => item.id === "lyrics"), false);
   assert.equal(APPLICATION_NAVIGATION.some((item) => item.id === "lyrics"), false);
 });
 
 test("looks up navigation items by stable identifier", () => {
   assert.equal(getNavigationItem("library").label, "Library");
+  assert.equal(getNavigationItem("settings").label, "Settings");
   assert.equal(getNavigationItem("missing"), null);
 });

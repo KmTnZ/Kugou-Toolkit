@@ -186,10 +186,7 @@ function bindEvents() {
   urlInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && (!event.shiftKey || event.ctrlKey || event.metaKey)) { if (event.ctrlKey || event.metaKey || !urlInput.value.includes("\n")) { event.preventDefault(); importKugouUrls(urlInput.value); } }
   });
-  urlInput?.addEventListener("paste", () => setTimeout(() => {
-    const value = urlInput.value;
-    if (/[\n\r]/.test(value)) importKugouUrls(value);
-  }, 0));
+  urlInput?.addEventListener("paste", () => setTimeout(() => importKugouUrls(urlInput.value), 0));
   document.querySelector("#playlist-files")?.addEventListener("change", async (event) => {
     for (const file of [...event.target.files]) {
       try {

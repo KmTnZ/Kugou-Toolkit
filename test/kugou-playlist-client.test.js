@@ -2,41 +2,80 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "../src/providers/kugou-playlist-client.js";
 
-test("resolves a complete Kugou share link through the public resolver", async () => {
+const resolvedPlaylist = {
+  id: "playlist-123",
+  name: "Electronic Set",
+  trackCount: 80,
+  sourceUrl: "https://www.kugou.com/songlist/gcid_3_example/",
+  description: "",
+  tracks: [{
+    title: "Signal",
+    artist: "Artist",
+    album: "Night Drive",
+    id: "A1B2C3D4E5F60718293A4B5C6D7E8F90",
+    durationMs: 215000,
+    coverUrl: "https://example.com/cover.jpg"
+  }]
+};
+
+test("uses the vendored Kugou parser before contacting the resolver", async () => {
+  let resolverCalled = false;
+  const playlist = await fetchKugouPlaylist("https://www.kugou.com/songlist/gcid_3_example/", {
+    provider: { parse: async () => resolvedPlaylist },
+    fetch: async () => { resolverCalled = true; throw new Error("Resolver should not be called"); }
+  });
+
+  assert.equal(resolverCalled, false);
+  assert.equal(playlist.name, "Electronic Set");
+  assert.equal(playlist.trackCount, 1);
+  assert.equal(playlist.reportedTrackCount, 80);
+  assert.equal(playlist.sourceId, "kugou-playlist-123");
+  assert.equal(playlist.tracks[0].title, "Signal");
+  assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
+  assert.equal(playlist.tracks[0].durationMs, 215000);
+  assert.equal(playlist.tracks[0].identifiers[0].id, "A1B2C3D4E5F60718293A4B5C6D7E8F90");
+  assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
+});
+
+test("uses the public resolver only as a transport fallback", async () => {
   let requestedUrl;
-  const playlist = await fetchKugouPlaylist(
-    "Share playlist https://www.kugou.com/songlist/gcid_3_example/",
-    {
-      fetch: async (url, options) => {
-        requestedUrl = new URL(url);
-        assert.equal(options.headers.Accept, "application/json");
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            success: true,
-            data: {
-              kind: "playlist",
-              platform: "kugou",
-              result: {
-                id: "playlist-123",
-                name: "Electronic Set",
-                trackCount: 80,
-                tracks: [{
-                  title: "Signal",
-                  artist: "Artist",
-                  album: "Night Drive",
-                  id: "A1B2C3D4E5F60718293A4B5C6D7E8F90",
-                  durationMs: 215000,
-                  coverUrl: "https://example.com/cover.jpg"
-                }]
-              }
-            }
-          })
-        };
+  const playlist = await fetchKugouPlaylist("https://www.kugou.com/songlist/gcid_3_example/", {
+    provider: {
+      parse: async () => {
+        const error = new Error("Browser transport blocked the direct Kugou request.");
+        error.code = "UPSTREAM_ERROR";
+        throw error;
       }
+    },
+    fetch: async (url, options) => {
+      requestedUrl = new URL(url);
+      assert.equal(options.headers.Accept, "application/json");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            kind: "playlist",
+            platform: "kugou",
+            result: {
+              id: "playlist-123",
+              name: "Electronic Set",
+              trackCount: 80,
+              tracks: [{
+                title: "Signal",
+                artist: "Artist",
+                album: "Night Drive",
+                id: "A1B2C3D4E5F60718293A4B5C6D7E8F90",
+                durationMs: 215000,
+                coverUrl: "https://example.com/cover.jpg"
+              }]
+            }
+          }
+        })
+      };
     }
-  );
+  });
 
   assert.equal(requestedUrl.origin, "https://playlistout-api.lengxiqwq.com");
   assert.equal(requestedUrl.pathname, "/api/v1/resolve");
@@ -45,18 +84,13 @@ test("resolves a complete Kugou share link through the public resolver", async (
   assert.match(requestedUrl.searchParams.get("q"), /gcid_3_example/);
   assert.equal(playlist.name, "Electronic Set");
   assert.equal(playlist.trackCount, 1);
-  assert.equal(playlist.sourceId, "kugou-playlist-123");
-  assert.equal(playlist.tracks[0].title, "Signal");
-  assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
-  assert.equal(playlist.tracks[0].durationMs, 215000);
-  assert.equal(playlist.tracks[0].identifiers[0].id, "A1B2C3D4E5F60718293A4B5C6D7E8F90");
-  assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
   assert.match(playlist.description, /1 of 80 tracks/);
 });
 
-test("reports resolver errors instead of pretending an ID-only import succeeded", async () => {
+test("reports resolver errors when the local transport is unavailable", async () => {
   await assert.rejects(
     fetchKugouPlaylist("https://www.kugou.com/songlist/404", {
+      provider: { parse: async () => { const error = new Error("Network blocked"); error.code = "UPSTREAM_ERROR"; throw error; } },
       fetch: async () => ({
         ok: false,
         status: 404,
@@ -70,7 +104,6 @@ test("reports resolver errors instead of pretending an ID-only import succeeded"
 test("rejects empty input before making a network request", async () => {
   await assert.rejects(fetchKugouPlaylist("  "), /Paste a Kugou playlist link/);
 });
-
 
 test("loads Kugou song metadata using the track hash ID", async () => {
   let requestedUrl;

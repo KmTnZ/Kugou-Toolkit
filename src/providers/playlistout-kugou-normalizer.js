@@ -10,6 +10,14 @@ export function normalizePlaylistOutKugou(source) {
     description: source.description || "",
     provider: "kugou",
     id: String(source.id || source.sourceUrl || "unknown"),
+    creator: source.creator || "",
+    coverUrl: source.coverUrl || "",
+    sourceUrl: source.sourceUrl || "",
+    createTime: source.createTime ?? null,
+    playCount: source.playCount ?? null,
+    reportedTrackCount: source.trackCount ?? null,
+    tags: Array.isArray(source.tags) ? source.tags : [],
+    retrieval: source.retrieval || null,
     tracks: source.tracks.map((track) => ({
       title: track.title || "Unknown track",
       artists: track.artist ? String(track.artist).split(/[,，、]/).map((name) => name.trim()).filter(Boolean) : [],
@@ -24,9 +32,6 @@ export function normalizePlaylistOutKugou(source) {
   return Object.freeze({
     ...playlist,
     sourceId: "kugou-" + String(source.id || source.sourceUrl || "unknown"),
-    description: source.description || playlist.description,
-    sourceUrl: source.sourceUrl || null,
-    retrieval: source.retrieval || null,
-    reportedTrackCount: Number(source.trackCount) || playlist.trackCount
+    description: source.description || playlist.description
   });
 }

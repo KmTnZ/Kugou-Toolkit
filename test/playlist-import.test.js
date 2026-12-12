@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parsePlaylistJson } from "../src/importers/playlist-json.js";
 import { parseKugouPlaylistUrl } from "../src/importers/playlist-url.js";
 import { createPlaylistQueue } from "../src/core/playlist-queue.js";
+import { exportPlaylist } from "../src/exporters/playlist-export.js";
 
 test("imports normalized playlist JSON and Kugou-style track fields", () => {
   const [playlist] = parsePlaylistJson(JSON.stringify({
@@ -52,4 +53,28 @@ test("queue deduplicates entries and supports removal and reparsing", () => {
   assert.equal(queue.replace("q1", { ...playlist, name: "Updated" }).playlist.name, "Updated");
   assert.equal(queue.remove("q1"), true);
   assert.equal(queue.size, 0);
+});
+
+
+test("re-imports exported playlist envelopes and retains playlist metadata", () => {
+  const original = {
+    name: "Round trip",
+    provider: "kugou",
+    sourceId: "round-trip-id",
+    creator: "Curator",
+    coverUrl: "https://example.com/playlist.jpg",
+    sourceUrl: "https://www.kugou.com/songlist/round-trip-id",
+    createTime: 1760000000,
+    playCount: 12,
+    reportedTrackCount: 9,
+    tags: ["Electronic"],
+    retrieval: { mode: "preview", reason: "auth_required", expectedCount: 9, retrievedCount: 2 },
+    tracks: [{ title: "Track A", artists: ["Artist A"], identifiers: [{ provider: "kugou-hash", id: "A".repeat(32) }] }]
+  };
+  const [restored] = parsePlaylistJson(exportPlaylist(original, "json"));
+  assert.equal(restored.name, "Round trip");
+  assert.equal(restored.creator, "Curator");
+  assert.equal(restored.reportedTrackCount, 9);
+  assert.equal(restored.retrieval.mode, "preview");
+  assert.equal(restored.tracks[0].identifiers[0].id, "A".repeat(32));
 });

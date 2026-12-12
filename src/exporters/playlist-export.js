@@ -21,6 +21,14 @@ export function exportPlaylist(input, format = "json") {
         description: playlist.description,
         provider: playlist.provider,
         sourceId: playlist.sourceId,
+        creator: playlist.creator,
+        coverUrl: playlist.coverUrl,
+        sourceUrl: playlist.sourceUrl,
+        createTime: playlist.createTime,
+        playCount: playlist.playCount,
+        reportedTrackCount: playlist.reportedTrackCount,
+        tags: playlist.tags,
+        retrieval: playlist.retrieval,
         tracks: playlist.tracks
       }
     }, null, 2);

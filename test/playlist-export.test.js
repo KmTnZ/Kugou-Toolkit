@@ -16,6 +16,8 @@ test("exports playlist data as JSON without losing track order", () => {
   assert.equal(output.playlist.name, "Night Drive");
   assert.equal(output.playlist.tracks[0].title, "First Track");
   assert.equal(output.playlist.tracks.length, 2);
+  assert.ok(Array.isArray(output.playlist.tags));
+  assert.ok(Object.prototype.hasOwnProperty.call(output.playlist, "retrieval"));
 });
 
 test("exports playlist data as readable TXT", () => {

@@ -89,3 +89,30 @@ test("rejects malformed playlists and nested tracks", () => {
   assert.throws(() => normalizePlaylist({ name: "Playlist", tracks: "not-an-array" }), /tracks/);
   assert.throws(() => normalizePlaylist({ name: "Playlist", tracks: [{ title: "" }] }), /Track "title"/);
 });
+
+
+test("preserves playlist metadata and freezes retrieval details", () => {
+  const playlist = normalizePlaylist({
+    name: "Metadata playlist",
+    creator: "Creator",
+    coverUrl: "https://example.com/playlist.jpg",
+    sourceUrl: "https://www.kugou.com/songlist/example",
+    createTime: 1760000000,
+    playCount: 321,
+    reportedTrackCount: 20,
+    tags: ["Electronic", "Electronic", "Bass"],
+    retrieval: { mode: "preview", reason: "auth_required", expectedCount: 20, retrievedCount: 3 },
+    tracks: [{ title: "Track" }]
+  });
+  assert.equal(playlist.creator, "Creator");
+  assert.equal(playlist.coverUrl, "https://example.com/playlist.jpg");
+  assert.equal(playlist.sourceUrl, "https://www.kugou.com/songlist/example");
+  assert.equal(playlist.createTime, 1760000000);
+  assert.equal(playlist.playCount, 321);
+  assert.equal(playlist.reportedTrackCount, 20);
+  assert.deepEqual(playlist.tags, ["Electronic", "Bass"]);
+  assert.equal(playlist.retrieval.mode, "preview");
+  assert.equal(playlist.retrieval.expectedCount, 20);
+  assert.ok(Object.isFrozen(playlist.tags));
+  assert.ok(Object.isFrozen(playlist.retrieval));
+});

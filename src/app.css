@@ -267,7 +267,10 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
 .library-list,
 .artist-grid,
 .membership-list,
-.genre-list {
+.genre-list,
+.track-list-scroll,
+.venn-track-list,
+.lrc-preview {
   height: auto;
   max-height: none;
   min-height: 0;
@@ -289,7 +292,10 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   .library-list,
   .artist-grid,
   .membership-list,
-  .genre-list { padding-right: 3px; }
+  .genre-list,
+  .track-list-scroll,
+  .venn-track-list,
+  .lrc-preview { padding-right: 3px; }
 }
 
 /* Keep this viewport-list update on the latest Pages build. */

@@ -667,11 +667,35 @@ function collaborationGraph(playlistItems) {
     if(shared) edges.push({a:i,b:j,shared});
   }
   const degrees = contributors.map((_,index)=>edges.filter((edge)=>edge.a===index||edge.b===index).length);
+  const groups = [];
+  const visited = new Set();
+  for (let start = 0; start < contributors.length; start++) {
+    if (visited.has(start)) continue;
+    const stack = [start], members = [];
+    visited.add(start);
+    while (stack.length) {
+      const current = stack.pop();
+      members.push(current);
+      edges.forEach((edge) => {
+        const next = edge.a === current ? edge.b : edge.b === current ? edge.a : -1;
+        if (next >= 0 && !visited.has(next)) { visited.add(next); stack.push(next); }
+      });
+    }
+    groups.push(members.sort((a,b)=>a-b));
+  }
+  groups.sort((a,b)=>b.length-a.length || a[0]-b[0]);
+  const groupLabel = (index) => {
+    let value = index + 1, label = "";
+    while (value > 0) { value--; label = String.fromCharCode(65 + value % 26) + label; value = Math.floor(value / 26); }
+    return label;
+  };
   const graphData = {
     nodes: contributors.map((item,index)=>({name:item.name,trackCount:item.tracks.length,degree:degrees[index]})),
-    edges
+    edges,
+    groups
   };
-  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Explore the dense web of shared credits. Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div><p class="collab-legend">Connections represent creators credited on the same tracks. Relationship strength reflects the number of shared tracks.</p></section>';
+  const groupOptions = groups.map((members,index)=>'<option value="'+index+'">'+groupLabel(index)+'（'+members.length+'）</option>').join("");
+  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><div class="network-toolbar"><select class="network-group-select" data-network-group aria-label="Choose connected group">'+groupOptions+'</select><button class="network-reset" type="button" data-network-reset>复原</button><button class="network-reset" type="button" data-network-locate>定位</button><span class="network-zoom-level">100%</span></div><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div></section>';
 }
 function stylesPage() {
   const saved = library.list().map((record)=>record.playlist);
@@ -790,16 +814,28 @@ function bindEvents() {
   activeCreatorNetwork = null;
   const networkRoot = document.querySelector("#creator-network");
   if (networkRoot) {
-    let networkData = { nodes: [], edges: [] };
+    let networkData = { nodes: [], edges: [], groups: [] };
     try { networkData = JSON.parse(networkRoot.dataset.network || "{}"); } catch {}
-    activeCreatorNetwork = createCreatorNetwork(networkRoot, {
-      ...networkData,
-      motionMode: settings.get().networkMotionMode,
-      onNodeClick: (index) => {
-        const slot = document.querySelector("#creator-track-slot");
-        if (slot?.querySelector(".creator-detail")) document.querySelector('[data-creator-index="'+index+'"]')?.click();
-      }
-    });
+    const groupSelect = networkRoot.querySelector("[data-network-group]");
+    const createGroupView = (groupIndex) => {
+      activeCreatorNetwork?.destroy();
+      const members = networkData.groups?.[groupIndex] || [];
+      const localByGlobal = new Map(members.map((globalIndex,localIndex)=>[globalIndex,localIndex]));
+      const nodes = members.map((globalIndex)=>networkData.nodes[globalIndex]);
+      const edges = networkData.edges.filter((edge)=>localByGlobal.has(edge.a)&&localByGlobal.has(edge.b))
+        .map((edge)=>({...edge,a:localByGlobal.get(edge.a),b:localByGlobal.get(edge.b)}));
+      activeCreatorNetwork = createCreatorNetwork(networkRoot, {
+        nodes, edges, motionMode: settings.get().networkMotionMode,
+        onNodeClick: (localIndex) => {
+          const globalIndex = members[localIndex];
+          const slot = document.querySelector("#creator-track-slot");
+          if (slot?.querySelector(".creator-detail")) document.querySelector('[data-creator-index="'+globalIndex+'"]')?.click();
+        }
+      });
+      activeCreatorNetwork.globalToLocal = localByGlobal;
+    };
+    createGroupView(Number(groupSelect?.value || 0));
+    groupSelect?.addEventListener("change",()=>createGroupView(Number(groupSelect.value)));
     networkRoot.querySelector("[data-network-reset]")?.addEventListener("click", () => activeCreatorNetwork?.resetView());
     networkRoot.querySelector("[data-network-locate]")?.addEventListener("click", () => activeCreatorNetwork?.locateSelected());
   }
@@ -857,7 +893,14 @@ function bindEvents() {
     try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }
   });
   document.querySelectorAll("[data-creator-index]").forEach((button)=>button.addEventListener("click",()=>{
-    document.querySelector("#creator-network") && document.querySelector("#creator-network").dispatchEvent(new CustomEvent("creator-network-select",{detail:Number(button.dataset.creatorIndex)}));
+    const networkRoot=document.querySelector("#creator-network");
+    const creatorIndex=Number(button.dataset.creatorIndex);
+    if(networkRoot){
+      const graph=JSON.parse(networkRoot.dataset.network||"{}");
+      const groupIndex=(graph.groups||[]).findIndex((members)=>members.includes(creatorIndex));
+      const selector=networkRoot.querySelector("[data-network-group]");
+      if(groupIndex>=0&&selector){selector.value=String(groupIndex);selector.dispatchEvent(new Event("change"));const localIndex=graph.groups[groupIndex].indexOf(creatorIndex);activeCreatorNetwork?.selectNode(localIndex);}
+    }
     const saved=library.list().map((record)=>record.playlist);
     const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[Number(button.dataset.creatorIndex)];
     const slot=document.querySelector("#creator-track-slot");

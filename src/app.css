@@ -168,3 +168,7 @@
   .membership-names{grid-column:1;grid-row:2}
   .membership-chevron{grid-column:2;grid-row:1 / span 2}
 }
+
+
+/* Five destinations in the mobile navigation. */
+@media(max-width:720px){.mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))}}

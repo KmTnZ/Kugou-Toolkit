@@ -29,7 +29,7 @@ function kugouIdentity(track) {
  * precedence. The fallback intentionally retains version words such as
  * Remix, Live, Acoustic, and Remastered to avoid false matches.
  */
-export function getTrackIdentity(track) {
+export function getTrackIdentity(track, scope = "unscoped") {
   const providerIdentity = kugouIdentity(track);
   if (providerIdentity) return providerIdentity;
 
@@ -39,7 +39,10 @@ export function getTrackIdentity(track) {
     .sort();
 
   if (!title || artists.length === 0) {
-    return `unmatched:${title}:${artists.join("|")}`;
+    // Without an artist or provider ID, a title alone is not enough to
+    // establish that two playlists contain the same recording. Scope this
+    // fallback to its source playlist to avoid false cross-playlist matches.
+    return `unmatched:${scope}:${title}:${artists.join("|")}`;
   }
 
   return `text:${title}::${artists.join("|")}`;
@@ -56,12 +59,12 @@ function countArtists(playlist) {
   return artists;
 }
 
-function uniqueTrackMap(playlist) {
+function uniqueTrackMap(playlist, scope) {
   const map = new Map();
   const duplicateCounts = new Map();
 
   for (const track of playlist.tracks) {
-    const identity = getTrackIdentity(track);
+    const identity = getTrackIdentity(track, scope);
     if (map.has(identity)) {
       duplicateCounts.set(identity, (duplicateCounts.get(identity) ?? 0) + 1);
     } else {
@@ -116,7 +119,7 @@ export function analyzePlaylists(inputPlaylists) {
       id,
       name: playlist.name,
       playlist,
-      ...uniqueTrackMap(playlist),
+      ...uniqueTrackMap(playlist, id),
       artists: countArtists(playlist)
     };
   });

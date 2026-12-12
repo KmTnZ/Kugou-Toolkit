@@ -74,3 +74,30 @@
   .page-content{width:100%;min-width:0}
   .mobile-nav{display:grid!important}
 }
+
+
+/* Multi-set intersection diagrams */
+.venn-visual{max-width:620px}
+.venn-circle{stroke-width:2.2;fill-opacity:.22}
+.venn-a{fill:#8e7cff;stroke:#a99aff}
+.venn-b{fill:#ffae69;stroke:#ffbd83}
+.venn-c{fill:#55c9b0;stroke:#6bd9c0}
+.venn-count{font:700 16px "DM Sans",sans-serif;fill:var(--text)!important;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.venn-set-label{font:600 11px "DM Sans",sans-serif;fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.set-matrix-wrap{overflow-x:auto;overscroll-behavior-x:contain}
+.set-matrix{min-width:100%;width:max-content;border-collapse:separate;border-spacing:0;font-size:11px}
+.set-matrix th,.set-matrix td{padding:10px 12px;text-align:center;border-bottom:1px solid var(--line)}
+.set-matrix th:first-child,.set-matrix td:first-child{text-align:left;min-width:120px}
+.set-matrix th{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.set-matrix .set-intersection-name{font-weight:600;color:var(--text);white-space:normal}
+.set-matrix .set-count{font-variant-numeric:tabular-nums;font-weight:700}
+.set-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.set-dot.is-active{background:var(--accent-strong);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-strong) 16%,transparent)}
+@media(max-width:720px){
+  .venn-section{padding:13px}
+  .venn-visual{margin:8px -5px}
+  .venn-count{font-size:15px}
+  .venn-set-label{font-size:10px}
+  .set-matrix th,.set-matrix td{padding:9px 8px}
+  .set-matrix th:first-child,.set-matrix td:first-child{min-width:95px}
+}

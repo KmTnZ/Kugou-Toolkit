@@ -738,7 +738,7 @@ function fitViewportLists() {
   const navStyle = mobileNav ? getComputedStyle(mobileNav) : null;
   const navVisible = mobileNav && navStyle.display !== "none" && navStyle.visibility !== "hidden";
   const navReserve = navVisible ? mobileNav.getBoundingClientRect().height : 0;
-  const bottomReserve = navReserve + 24;
+  const bottomReserve = navReserve + 48;
   const viewportHeight = window.visualViewport?.height || window.innerHeight;
   lists.forEach((list) => {
     list.style.height = "auto";

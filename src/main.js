@@ -85,11 +85,11 @@ function go(page) {
   render();
 }
 function nav() {
+  const glyph = { overview:"⌂", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙" };
   return APPLICATION_NAVIGATION.map((item) => {
-    const glyph = { overview:"⌂", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙", lyrics:"♫" }[item.id];
-    if (["library","settings"].includes(item.id)) return "";
-    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph + '</span><span>' + item.label + '</span></button>';
-  }).join("") + '<button class="nav-item ' + (state.page === "lyrics" ? "is-active" : "") + '" data-page="lyrics" type="button" aria-label="Lyrics" title="Lyrics"><span class="nav-glyph">♫</span><span>Lyrics</span></button>';
+    if (item.id === "lyrics") return "";
+    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph[item.id] + '</span><span>' + item.label + '</span></button>';
+  }).join("");
 }
 function empty(title, description) {
   return '<div class="empty-state"><span class="empty-symbol">♫</span><h3>' + title + '</h3><p>' + description + '</p></div>';
@@ -105,8 +105,7 @@ function overview() {
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TOOLS</p><h2>Explore your collection</h2></div></div><div class="tool-grid">' +
     tool("≋","purple","Playlist Analyzer","Compare playlists, find overlaps, and export results.","playlist-analyzer") +
     tool("◉","orange","Music Style Analysis","Explore genre distribution and artist relationships.","music-style-analysis") +
-    tool("≡","green","Lyrics","Read, adjust, and convert timestamped LRC files.","lyrics") +
-    '</div></section><section class="section-block"><div class="section-heading"><div><p class="eyebrow">RECENT</p><h2>Recently added playlists</h2></div><button class="text-link" data-page="library">View library →</button></div>' +
+'</div></section><section class="section-block"><div class="section-heading"><div><p class="eyebrow">RECENT</p><h2>Recently added playlists</h2></div><button class="text-link" data-page="library">View library →</button></div>' +
     (items.length ? '<div class="playlist-card-list">' + items.slice(-4).reverse().map(playlistCard).join("") + '</div>' : empty("No playlists yet","Connect a Kugou playlist or import a JSON file to begin.")) + '</section>';
 }
 function tool(icon, color, name, description, page) {
@@ -238,7 +237,7 @@ function render() {
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
   const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Lyrics";
   const content = ({ overview, "playlist-analyzer": analyzer, "music-style-analysis": stylesPage, library: libraryPage, settings: settingsPage, lyrics: lyricsPage })[page]();
-  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div><button class="utility-nav" data-page="library" title="Saved playlists"><span class="nav-glyph">▤</span><span>Saved playlists</span></button><button class="utility-nav" data-page="settings" title="Settings"><span class="nav-glyph">⚙</span><span>Settings</span></button></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
+  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
 }

@@ -2,40 +2,71 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fetchKugouPlaylist } from "../src/providers/kugou-playlist-client.js";
 
-test("imports tracks from a Kugou playlist link and normalizes track metadata", async () => {
-  const originalFetch = globalThis.fetch;
+test("resolves a complete Kugou share link through the public resolver", async () => {
   let requestedUrl;
-  globalThis.fetch = async (url) => {
-    requestedUrl = new URL(url);
-    return {
-      ok: true,
-      json: async () => ({
-        data: {
-          name: "Electronic Set",
-          info: [{
-            songname: "Signal",
-            singername: "Artist",
-            duration: 215,
-            hash: "A1B2C3",
-            imgUrl: "https://example.com/cover.jpg"
-          }]
-        }
-      })
-    };
-  };
+  const playlist = await fetchKugouPlaylist(
+    "Share playlist https://www.kugou.com/songlist/gcid_3_example/",
+    {
+      fetch: async (url, options) => {
+        requestedUrl = new URL(url);
+        assert.equal(options.headers.Accept, "application/json");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: {
+              kind: "playlist",
+              platform: "kugou",
+              result: {
+                id: "playlist-123",
+                name: "Electronic Set",
+                trackCount: 80,
+                tracks: [{
+                  title: "Signal",
+                  artist: "Artist",
+                  album: "Night Drive",
+                  id: "A1B2C3D4E5F60718293A4B5C6D7E8F90",
+                  durationMs: 215000,
+                  coverUrl: "https://example.com/cover.jpg"
+                }]
+              }
+            }
+          })
+        };
+      }
+    }
+  );
 
-  try {
-    const playlist = await fetchKugouPlaylist("https://www.kugou.com/songlist/gcid_3_123456_4_0/");
-    assert.equal(requestedUrl.hostname, "mobilecdn.kugou.com");
-    assert.equal(requestedUrl.searchParams.get("specialid"), "123456");
-    assert.equal(playlist.name, "Electronic Set");
-    assert.equal(playlist.trackCount, 1);
-    assert.equal(playlist.tracks[0].title, "Signal");
-    assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
-    assert.equal(playlist.tracks[0].durationMs, 215000);
-    assert.equal(playlist.tracks[0].identifiers[0].id, "A1B2C3");
-    assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  assert.equal(requestedUrl.origin, "https://playlistout-api.lengxiqwq.com");
+  assert.equal(requestedUrl.pathname, "/api/v1/resolve");
+  assert.equal(requestedUrl.searchParams.get("type"), "playlist");
+  assert.equal(requestedUrl.searchParams.get("platform"), "kugou");
+  assert.match(requestedUrl.searchParams.get("q"), /gcid_3_example/);
+  assert.equal(playlist.name, "Electronic Set");
+  assert.equal(playlist.trackCount, 1);
+  assert.equal(playlist.sourceId, "kugou-playlist-123");
+  assert.equal(playlist.tracks[0].title, "Signal");
+  assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
+  assert.equal(playlist.tracks[0].durationMs, 215000);
+  assert.equal(playlist.tracks[0].identifiers[0].id, "A1B2C3D4E5F60718293A4B5C6D7E8F90");
+  assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
+  assert.match(playlist.description, /1 of 80 tracks/);
+});
+
+test("reports resolver errors instead of pretending an ID-only import succeeded", async () => {
+  await assert.rejects(
+    fetchKugouPlaylist("https://www.kugou.com/songlist/404", {
+      fetch: async () => ({
+        ok: false,
+        status: 404,
+        json: async () => ({ success: false, error: { code: "PLAYLIST_NOT_FOUND" } })
+      })
+    }),
+    /could not be found/
+  );
+});
+
+test("rejects empty input before making a network request", async () => {
+  await assert.rejects(fetchKugouPlaylist("  "), /Paste a Kugou playlist link/);
 });

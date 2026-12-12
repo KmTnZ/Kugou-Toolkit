@@ -47,7 +47,7 @@ test("resolves Kugou short links directly through the existing Playlist Out API"
     assert.equal(playlist.name, "Electronic Set");
     assert.equal(playlist.trackCount, 1);
     assert.equal(playlist.reportedTrackCount, 80);
-    assert.equal(playlist.sourceId, "kugou-playlist-playlist-123");
+    assert.equal(playlist.sourceId, "kugou-playlist-123");
     assert.equal(playlist.tracks[0].title, "Signal");
     assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
     assert.equal(playlist.tracks[0].durationMs, 215000);

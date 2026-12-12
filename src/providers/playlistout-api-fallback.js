@@ -35,12 +35,15 @@ export async function fetchPlaylistOutResolved(input, options = {}) {
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS);
-  if (options.signal) {
-    if (options.signal.aborted) controller.abort();
-    else options.signal.addEventListener("abort", () => controller.abort(), { once: true });
+  const externalSignal = options.signal;
+  const abortFromExternal = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", abortFromExternal, { once: true });
   }
 
   let response;
+  let payload;
   try {
     response = await (options.fetch ?? fetch)(endpoint, {
       method: "GET",
@@ -48,18 +51,16 @@ export async function fetchPlaylistOutResolved(input, options = {}) {
       cache: "no-store",
       signal: controller.signal
     });
+    payload = await response.json();
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("Playlist parsing timed out. Please try again.");
+    if (response) {
+      throw new Error("The playlist resolver returned an unreadable response (HTTP " + response.status + ").");
+    }
     throw new Error("Could not reach the playlist resolver. Check your connection and try again.");
   } finally {
     clearTimeout(timeoutId);
-  }
-
-  let payload;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error("The playlist resolver returned an unreadable response (HTTP " + response.status + ").");
+    externalSignal?.removeEventListener("abort", abortFromExternal);
   }
 
   if (!response.ok || !payload?.success) {

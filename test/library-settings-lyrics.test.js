@@ -14,10 +14,11 @@ function memoryStorage() {
 
 test("library store persists playlists and supports duplicate checks and removal", () => {
   const store = createLibraryStore(memoryStorage());
-  const playlist = { name: "Saved", sourceId: "saved-1", tracks: [{ title: "Track", artists: ["Artist"] }] };
+  const playlist = { name: "Saved", sourceId: "saved-1", reportedTrackCount: 80, tracks: [{ title: "Track", artists: ["Artist"] }] };
   assert.equal(store.add(playlist).added, true);
   assert.equal(store.add(playlist).duplicate, true);
   assert.equal(store.list().length, 1);
+  assert.equal(store.list()[0].playlist.reportedTrackCount, 80);
   assert.equal(store.remove("saved-1"), true);
   assert.equal(store.list().length, 0);
 });

@@ -19,7 +19,7 @@ const libraryStorage = {
   setItem(key, value) { if (settings.get().rememberLibrary) window.localStorage.setItem(key, value); else temporaryLibraryStorage.set(key, value); }
 };
 const library = createLibraryStore(libraryStorage);
-const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, lrc: null };
+const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, lrc: null, importing: false, importInput: "", importStatus: [] };
 const HISTORY_MARKER = "__kugouToolkit";
 let restoringHistory = false;
 function writeHistory(layer = "page") {
@@ -119,7 +119,7 @@ function analyzer() {
     return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
   }).join("");
   return '<section class="intro-row"><div><p class="eyebrow">PLAYLIST ANALYZER</p><h2>Connect. Compare. Discover.</h2><p>Add Kugou playlist links or import JSON files. Every source is added to the queue automatically.</p></div></section>' +
-    '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste one or more Kugou playlist links. Press Enter or paste to add.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><textarea id="playlist-url-input" rows="2" inputmode="url" autocomplete="url" placeholder="Paste a Kugou playlist link&#10;Add multiple links on separate lines" aria-label="Kugou playlist URLs"></textarea><button class="button button-primary" id="connect-playlist">Connect</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p><div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
+    '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste one or more Kugou playlist links. Press Enter or paste to add.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><textarea id="playlist-url-input" rows="2" inputmode="url" autocomplete="url" placeholder="Paste a Kugou playlist link&#10;Add multiple links on separate lines" aria-label="Kugou playlist URLs">' + esc(state.importInput) + '</textarea><button class="button button-primary" id="connect-playlist" ' + (state.importing ? 'disabled data-loading="true"' : '') + '>' + (state.importing ? 'Connecting' : 'Connect') + '</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p>' + (state.importStatus.length ? '<div class="import-status-list" aria-live="polite">' + state.importStatus.map((item) => '<div class="import-status-item" data-status="' + item.status + '"><span>' + esc(item.url) + '</span><strong>' + esc(item.message) + '</strong></div>').join('') + '</div>' : '') + '<div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
     '<section class="panel"><div class="panel-heading"><div><h3>Playlist queue</h3><p>' + items.length + ' playlist(s) available for analysis</p></div><button class="button button-quiet" id="clear-imports">Clear imported</button></div>' +
     (items.length ? '<div class="selection-list">' + rows + '</div>' : empty("Your queue is empty","Connect a Kugou playlist or import one or more JSON files to start.")) +
     '<div class="panel-actions"><span class="selection-hint">Select at least two playlists to compare.</span><button class="button button-primary" id="run-analysis" ' + (state.selectedIds.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
@@ -159,23 +159,13 @@ function vennMarkup(result) {
     return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Exact track membership across both playlists</p></div></div><div class="venn-visual">' + graphic + '</div><div class="venn-legend"><span><i class="venn-dot venn-left"></i>' + label(names[0]) + '</span><span><i class="venn-dot venn-right"></i>' + label(names[1]) + '</span></div></section>';
   }
 
-  if (ids.length === 3) {
+  if (ids.length >= 3) {
     const [a,b,c] = ids;
-    const pairCounts = [[a,b],[a,c],[b,c]].map(countFor);
-    const hasAllPairOverlaps = pairCounts.every((n) => n > 0);
-    const hasSubset = ids.some((id) =>
-      ids.some((other) => other !== id && result.vennGroups
-        .filter((group) => group.playlistIds.includes(id) && !group.playlistIds.includes(other))
-        .reduce((sum, group) => sum + group.trackCount, 0) === 0)
-    );
-    if (hasAllPairOverlaps && !hasSubset) {
-      const graphic = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
-      return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>All seven membership regions are shown</p></div></div><div class="venn-visual">' + graphic + '</div></section>';
-    }
+    const graphic = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
+    return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Three-set overview · exact counts by membership</p></div></div><div class="venn-visual">' + graphic + '</div>' + (ids.length > 3 ? '<p class="venn-note">The diagram previews the first three playlists. The complete intersection matrix below includes every selected playlist.</p>' : '') + '</section>';
   }
 
-  // For four or more sets, or non-Venn relationships (disjoint/subset mixes),
-  // an UpSet-style matrix is more truthful and remains readable on phones.
+  // For four or more sets, the complete UpSet-style matrix supplements the three-set overview.
   const groups = [...result.vennGroups].sort((x,y) => y.trackCount - x.trackCount);
   const head = ids.map((id,i) => '<th title="' + label(names[i]) + '">' + label(names[i]) + '</th>').join("");
   const rows = groups.map((group) => {
@@ -259,39 +249,42 @@ async function importKugouUrls(raw) {
     notify("Paste a Kugou playlist link first.", "error");
     return;
   }
-  const button = document.querySelector("#connect-playlist");
-  const input = document.querySelector("#playlist-url-input");
-  if (button?.disabled) return;
-  const originalLabel = button?.textContent || "Connect";
-  if (button) { button.disabled = true; button.textContent = "Connecting…"; }
-  if (input) input.disabled = true;
-  let added = 0;
-  let failed = 0;
-  try {
-    for (let index = 0; index < urls.length; index += 1) {
-      if (button) button.textContent = urls.length > 1 ? "Connecting " + (index + 1) + "/" + urls.length + "…" : "Connecting…";
-      try {
-        // Use the resolver contract from the verified Kugou Playlist Exporter example.
-        const playlist = await fetchKugouPlaylist(urls[index]);
-        const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
-        if (duplicate) notify("This playlist is already in the queue.", "info");
-        else {
-          state.imported.push(playlist);
-          added += 1;
-          notify("Connected: " + playlist.name, "success");
-        }
-      } catch (error) {
-        failed += 1;
-        notify(error?.message || "Playlist connection failed.", "error");
-      }
-    }
-  } finally {
-    if (button) { button.disabled = false; button.textContent = originalLabel; }
-    if (input) input.disabled = false;
-    if (added > 0 && input) input.value = "";
+  if (state.importing) return;
+  state.importing = true;
+  state.importInput = String(raw || "");
+  state.importStatus = urls.map((url) => ({ url, status: "waiting", message: "Waiting" }));
+  render();
+
+  for (let index = 0; index < urls.length; index += 1) {
+    state.importStatus[index].status = "loading";
+    state.importStatus[index].message = "Connecting";
     render();
-    if (added === 0 && failed === 0) notify("No new playlist was added.", "info");
+    try {
+      // Resolve each URL independently and publish it as soon as it succeeds.
+      const playlist = await fetchKugouPlaylist(urls[index]);
+      const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
+      if (duplicate) {
+        state.importStatus[index].status = "duplicate";
+        state.importStatus[index].message = "Already in queue";
+      } else {
+        state.imported.push(playlist);
+        state.importStatus[index].status = "success";
+        state.importStatus[index].message = "Added · " + playlist.name;
+      }
+    } catch (error) {
+      state.importStatus[index].status = "error";
+      state.importStatus[index].message = error?.message || "Connection failed";
+    }
+    render();
   }
+
+  const added = state.importStatus.filter((item) => item.status === "success").length;
+  const failed = state.importStatus.filter((item) => item.status === "error").length;
+  state.importing = false;
+  state.importInput = "";
+  render();
+  if (added) notify(added + " playlist(s) added to the queue.", "success");
+  if (failed) notify(failed + " playlist(s) could not be connected.", "error");
 }
 function bindEvents() {
   const urlInput = document.querySelector("#playlist-url-input");

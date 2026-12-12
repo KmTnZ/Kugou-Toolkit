@@ -15,6 +15,7 @@ export function createTrackDetailDialog(options = {}) {
   const root = options.root ?? document.body;
   const loadGenres = options.loadGenres ?? (async () => { throw new Error("No genre metadata provider is configured."); });
   const loadLyrics = options.loadLyrics ?? (async () => { throw new Error("No lyrics provider is configured."); });
+  const loadTrackDetails = options.loadTrackDetails ?? (async () => { throw new Error("No Kugou track-detail provider is configured."); });
   let activeTrack = null;
   let requestToken = 0;
   let previousFocus = null;
@@ -30,6 +31,10 @@ export function createTrackDetailDialog(options = {}) {
           <img class="track-cover" alt="" />
           <div class="track-heading"><p class="eyebrow">TRACK DETAILS</p><h2 id="track-dialog-title"></h2><p class="track-artists"></p><p class="track-album"></p></div>
         </header>
+        <section class="track-id-lookup">
+          <button type="button" class="text-action" data-load-track-details>[ Load song details by Kugou ID ]</button>
+          <div class="track-id-result" data-track-details-result hidden></div>
+        </section>
         <section class="producer-section"><h3>Producers</h3><div class="producer-chips"></div></section>
         <nav class="detail-tabs" aria-label="Track information">
           <button type="button" class="detail-tab is-active" data-detail-tab="genres" aria-selected="true">Genre &amp; Tags</button>
@@ -55,6 +60,8 @@ export function createTrackDetailDialog(options = {}) {
   const album = overlay.querySelector(".track-album");
   const producers = overlay.querySelector(".producer-chips");
   const duration = overlay.querySelector(".track-duration");
+  const trackDetailsButton = overlay.querySelector("[data-load-track-details]");
+  const trackDetailsResult = overlay.querySelector("[data-track-details-result]");
   const genrePlaceholder = overlay.querySelector('[data-detail-panel="genres"] .lazy-placeholder');
   const lyricsPlaceholder = overlay.querySelector('[data-detail-panel="lyrics"] .lazy-placeholder');
   const genreResult = overlay.querySelector("[data-genre-result]");
@@ -120,6 +127,56 @@ export function createTrackDetailDialog(options = {}) {
     }
   }
 
+  async function requestTrackDetails() {
+    if (!activeTrack) return;
+    const token = requestToken;
+    trackDetailsButton.disabled = true;
+    trackDetailsButton.textContent = "Loading song details...";
+    trackDetailsResult.hidden = true;
+    trackDetailsResult.replaceChildren();
+    try {
+      const result = await loadTrackDetails(activeTrack);
+      if (token !== requestToken || overlay.hidden) return;
+      const fields = [
+        ["Title", result.title],
+        ["Artist", result.artists],
+        ["Album", result.album],
+        ["Duration", result.durationMs ? durationLabel(result.durationMs) : ""],
+        ["Kugou Hash", result.hash],
+        ["Singer ID", result.singerId],
+        ["Bit rate", result.bitRate ? result.bitRate + " kbps" : ""]
+      ].filter(([, value]) => value !== null && value !== undefined && value !== "");
+      for (const [label, value] of fields) {
+        const item = document.createElement("div");
+        item.className = "track-id-item";
+        const key = document.createElement("span");
+        key.className = "track-id-label";
+        key.textContent = label;
+        const content = document.createElement("span");
+        content.className = "track-id-value";
+        content.textContent = String(value);
+        item.append(key, content);
+        trackDetailsResult.append(item);
+      }
+      if (result.coverUrl) {
+        cover.src = result.coverUrl;
+        cover.hidden = false;
+      }
+      trackDetailsResult.hidden = false;
+      trackDetailsButton.textContent = "[ Refresh song details ]";
+    } catch (error) {
+      if (token !== requestToken || overlay.hidden) return;
+      trackDetailsButton.textContent = "[ Retry song details ]";
+      const message = document.createElement("p");
+      message.className = "inline-error";
+      message.textContent = error instanceof Error ? error.message : "Song details could not be loaded.";
+      trackDetailsResult.replaceChildren(message);
+      trackDetailsResult.hidden = false;
+    } finally {
+      if (token === requestToken) trackDetailsButton.disabled = false;
+    }
+  }
+
   function open(input, trigger) {
     activeTrack = normalizeTrack(input);
     requestToken += 1;
@@ -128,6 +185,11 @@ export function createTrackDetailDialog(options = {}) {
     artists.textContent = activeTrack.artists.join(", ") || "Unknown artist";
     album.textContent = activeTrack.album ?? "Album unavailable";
     duration.textContent = durationLabel(activeTrack.durationMs);
+    trackDetailsResult.replaceChildren();
+    trackDetailsResult.hidden = true;
+    const hasKugouHash = activeTrack.identifiers.some((item) => item.provider === "kugou-hash" && /^[a-f\\d]{32}$/i.test(item.id));
+    trackDetailsButton.disabled = !hasKugouHash;
+    trackDetailsButton.textContent = hasKugouHash ? "[ Load song details by Kugou ID ]" : "Kugou hash ID unavailable for this track";
     cover.hidden = !activeTrack.coverUrl;
     cover.removeAttribute("src");
     if (activeTrack.coverUrl) cover.src = activeTrack.coverUrl;
@@ -176,6 +238,7 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target === overlay || event.target.closest("[data-dialog-close]")) return close();
     const tab = event.target.closest("[data-detail-tab]");
     if (tab) setTab(tab.dataset.detailTab);
+    if (event.target.closest("[data-load-track-details]")) requestTrackDetails();
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");
     if (event.target.closest("[data-load-lyrics]")) requestMetadata("lyrics");
   });

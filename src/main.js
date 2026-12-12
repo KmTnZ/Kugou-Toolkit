@@ -59,7 +59,7 @@ function nav() {
     const glyph = { overview:"⌂", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙", lyrics:"♫" }[item.id];
     if (["library","settings"].includes(item.id)) return "";
     return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph + '</span><span>' + item.label + '</span></button>';
-  }).join("");
+  }).join("") + '<button class="nav-item ' + (state.page === "lyrics" ? "is-active" : "") + '" data-page="lyrics" type="button" aria-label="Lyrics" title="Lyrics"><span class="nav-glyph">♫</span><span>Lyrics</span></button>';
 }
 function empty(title, description) {
   return '<div class="empty-state"><span class="empty-symbol">♫</span><h3>' + title + '</h3><p>' + description + '</p></div>';
@@ -75,7 +75,6 @@ function overview() {
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TOOLS</p><h2>Explore your collection</h2></div></div><div class="tool-grid">' +
     tool("≋","purple","Playlist Analyzer","Compare playlists, find overlaps, and export results.","playlist-analyzer") +
     tool("◉","orange","Music Style Analysis","Explore genre distribution and artist relationships.","music-style-analysis") +
-    tool("▤","blue","Library","Keep imported playlists together in one place.","library") +
     tool("≡","green","Lyrics","Read, adjust, and convert timestamped LRC files.","lyrics") +
     '</div></section><section class="section-block"><div class="section-heading"><div><p class="eyebrow">RECENT</p><h2>Recently added playlists</h2></div><button class="text-link" data-page="library">View library →</button></div>' +
     (items.length ? '<div class="playlist-card-list">' + items.slice(-4).reverse().map(playlistCard).join("") + '</div>' : empty("No playlists yet","Connect a Kugou playlist or import a JSON file to begin.")) + '</section>';
@@ -108,12 +107,12 @@ function analysisMarkup(result) {
     '<div class="table-wrap"><table><thead><tr><th>Playlist pair</th><th>Shared tracks</th><th>Similarity</th><th>Shared artists</th></tr></thead><tbody>' + pairs + '</tbody></table></div><h4 class="subheading">Track membership</h4><div class="membership-list">' + groups + '</div></section>';
 }
 function stylesPage() {
-  const saved = library.list().map((record) => record.playlist);
-  if (!saved.length) return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata. Missing evidence remains unknown rather than being guessed.</p></div><button class="button button-quiet" data-page="library">Manage library</button></section>' + empty("Your library is waiting","Save playlists to your Library before exploring music style analysis.");
+  const saved = playlists();
+  if (!saved.length) return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your playlists.</h2><p>Import a playlist in Playlist Analyzer to begin.</p></div><button class="button button-primary" data-page="playlist-analyzer">Add playlists</button></section>' + empty("No playlist data yet","Connect a Kugou playlist or import JSON in Playlist Analyzer.");
   const result = analyzeMusicStyles(saved);
   const genres = result.genreDistribution.map((genre) => '<div class="genre-row"><div class="genre-row-top"><strong>' + esc(genre.label) + '</strong><span>' + genre.trackCount + ' tracks · ' + (genre.share * 100).toFixed(1) + '%</span></div><div class="bar-track"><span style="width:' + Math.min(100, genre.share * 100) + '%"></span></div><small>' + esc(genre.classification) + ' · ' + esc(genre.sources.join(", ")) + '</small></div>').join("");
   const artists = result.artistAnalysis.slice(0,24).map((artist) => '<div class="artist-chip"><strong>' + esc(artist.artist) + '</strong><span>' + artist.trackCount + ' tracks</span></div>').join("");
-  return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata and attributed evidence. Unknown styles remain unclassified rather than guessed.</p></div><button class="button button-quiet" data-page="library">Manage library</button></section>' +
+  return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata and attributed evidence. Unknown styles remain unclassified rather than guessed.</p></div><button class="button button-primary" data-page="playlist-analyzer">Add playlists</button></section>' +
     '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Tracks analyzed</span><strong>' + result.totalTracks + '</strong></article><article class="stat-card"><span class="stat-label">Classified tracks</span><strong>' + result.classifiedTrackCount + '</strong></article><article class="stat-card"><span class="stat-label">Distinct styles</span><strong>' + result.listeningProfile.distinctGenreCount + '</strong></article></section>' +
     '<section class="panel"><div class="panel-heading"><div><h3>Genre distribution</h3><p>Based on imported tags and sourced style evidence</p></div></div>' + (genres || empty("No genre metadata available","Import playlists that contain genre tags or style evidence.")) + '</section>' +
     '<section class="panel"><div class="panel-heading"><div><h3>Artist overview</h3><p>Artists represented in your saved playlists</p></div></div><div class="artist-grid">' + artists + '</div></section>';

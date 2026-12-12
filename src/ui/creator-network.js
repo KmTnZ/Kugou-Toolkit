@@ -24,8 +24,10 @@ export function createCreatorNetwork(root, options = {}) {
 
   function resize() {
     const rect = root.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(260, rect.height || 390);
+    const measuredWidth = root.clientWidth || rect.width || root.parentElement?.clientWidth || window.innerWidth;
+    const measuredHeight = root.clientHeight || rect.height || 430;
+    width = Math.max(1, measuredWidth);
+    height = Math.max(260, measuredHeight);
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -270,8 +272,10 @@ export function createCreatorNetwork(root, options = {}) {
     : null;
   detailObserver?.observe(detailSlot, { childList: true, subtree: true });
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
-  observer?.observe(root); resize();
-  animation = requestAnimationFrame(tick);
+  observer?.observe(root);
+  window.addEventListener("resize", resize, { passive: true });
+  resize();
+  requestAnimationFrame(() => { if (!destroyed) { resize(); animation = requestAnimationFrame(tick); } });
 
   return {
     selectNode(index) { if (index >= 0 && index < nodes.length) setSelection(index); },
@@ -291,6 +295,7 @@ export function createCreatorNetwork(root, options = {}) {
     setMotionMode(mode) { motionMode = mode === "silk" ? "silk" : "elastic"; },
     destroy() {
       destroyed = true; cancelAnimationFrame(animation); observer?.disconnect(); detailObserver?.disconnect();
+      window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);

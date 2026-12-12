@@ -901,6 +901,7 @@ function bindEvents() {
   }));
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
+  document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});notify(event.target.value==="silk"?"Network motion set to Silk.":"Network motion set to Elastic.");});
   document.querySelector("#setting-remember")?.addEventListener("change",(event)=>{
     const key="kugou-toolkit-library-v1";
     if(event.target.checked){

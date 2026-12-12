@@ -732,7 +732,7 @@ function settingsPage() {
 let viewportListFitFrame = 0;
 let viewportListResizeObserver = null;
 function fitViewportLists() {
-  const selectors = ".viewport-list-scroll, .table-wrap, .selection-list, .library-list, .artist-grid, .membership-list, .genre-list";
+  const selectors = ".viewport-list-scroll, .table-wrap, .selection-list, .library-list, .artist-grid, .membership-list, .genre-list, .track-list-scroll, .venn-track-list, .lrc-preview";
   const lists = document.querySelectorAll(selectors);
   const mobileNav = document.querySelector(".mobile-nav");
   const navStyle = mobileNav ? getComputedStyle(mobileNav) : null;
@@ -760,11 +760,18 @@ function scheduleViewportListFit() {
     fitViewportLists();
   });
 }
+let viewportListMutationObserver = null;
 function observeViewportLists() {
   viewportListResizeObserver?.disconnect();
+  viewportListMutationObserver?.disconnect();
   if (typeof ResizeObserver !== "undefined") {
     viewportListResizeObserver = new ResizeObserver(scheduleViewportListFit);
     document.querySelectorAll(".page-content, .panel, .result-panel").forEach((element) => viewportListResizeObserver.observe(element));
+  }
+  const pageContent = document.querySelector(".page-content");
+  if (pageContent && typeof MutationObserver !== "undefined") {
+    viewportListMutationObserver = new MutationObserver(scheduleViewportListFit);
+    viewportListMutationObserver.observe(pageContent, { childList: true, subtree: true });
   }
   scheduleViewportListFit();
 }

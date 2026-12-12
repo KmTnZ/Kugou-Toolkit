@@ -190,9 +190,7 @@ function vennMarkup(result) {
       '<div class="venn-canvas-viewport">' +
         '<canvas class="venn-canvas" aria-label="Interactive playlist overlap diagram. Select a region to highlight its tracks." role="img"></canvas>' +
         '<div class="venn-canvas-toolbar" role="toolbar" aria-label="Diagram controls">' +
-          '<button class="venn-icon-button" type="button" data-venn-zoom-out aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>' +
           '<span class="venn-zoom-level" aria-live="polite">100%</span>' +
-          '<button class="venn-icon-button" type="button" data-venn-zoom-in aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">＋</span></button>' +
           '<button class="venn-icon-button" type="button" data-venn-reset aria-label="Reset view" title="Reset view"><span aria-hidden="true">↺</span></button>' +
           '<button class="venn-icon-button venn-view-button" type="button" data-venn-view hidden aria-label="View selected tracks" title="View selected tracks"><span aria-hidden="true">↗</span></button>' +
         '</div>' +
@@ -208,8 +206,6 @@ function initVennCanvas(analysis) {
   const ctx = canvas.getContext("2d");
   const viewport = shell.querySelector(".venn-canvas-viewport");
   const resetButton = shell.querySelector("[data-venn-reset]");
-  const zoomInButton = shell.querySelector("[data-venn-zoom-in]");
-  const zoomOutButton = shell.querySelector("[data-venn-zoom-out]");
   const viewButton = shell.querySelector("[data-venn-view]");
   const detail = shell.querySelector(".venn-detail-panel");
   const config = JSON.parse(shell.dataset.vennConfig);
@@ -597,8 +593,6 @@ function initVennCanvas(analysis) {
   viewport.addEventListener("pointerup", endPointer);
   viewport.addEventListener("pointercancel", endPointer);
 
-  zoomInButton.addEventListener("click", () => setZoom(scale * 1.25));
-  zoomOutButton.addEventListener("click", () => setZoom(scale / 1.25));
   resetButton.addEventListener("click", resize);
   viewButton.addEventListener("click", () => {
     if (!selected) return;
@@ -799,8 +793,12 @@ function bindEvents() {
     try { networkData = JSON.parse(networkRoot.dataset.network || "{}"); } catch {}
     activeCreatorNetwork = createCreatorNetwork(networkRoot, {
       ...networkData,
-      onNodeClick: (index) => document.querySelector('[data-creator-index="'+index+'"]')?.click()
+      onNodeClick: (index) => {
+        const slot = document.querySelector("#creator-track-slot");
+        if (slot?.querySelector(".creator-detail")) document.querySelector('[data-creator-index="'+index+'"]')?.click();
+      }
     });
+    networkRoot.querySelector("[data-network-reset]")?.addEventListener("click", () => activeCreatorNetwork?.resetView());
   }
   const urlInput = document.querySelector("#playlist-url-input");
   const connectButton = document.querySelector("#connect-playlist");

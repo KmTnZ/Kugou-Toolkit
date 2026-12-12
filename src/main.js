@@ -158,33 +158,33 @@ function initVennCanvas(analysis) {
   const circles=(()=>{
     const subset=(member,container)=>analysis.vennGroups.filter(g=>g.playlistIds.includes(member)&&!g.playlistIds.includes(container)).reduce((sum,g)=>sum+g.trackCount,0)===0;
     if(ids.length===3&&subset(ids[0],ids[1]))return [
-      {x:305,y:300,r:145,name:names[0],color:"#9b86ff"},
-      {x:390,y:300,r:250,name:names[1],color:"#ffb779"},
-      {x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
+      {id:ids[0],x:305,y:300,r:145,name:names[0],color:"#9b86ff"},
+      {id:ids[1],x:390,y:300,r:250,name:names[1],color:"#ffb779"},
+      {id:ids[2],x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
     ];
     if(ids.length===3&&subset(ids[1],ids[0]))return [
-      {x:390,y:300,r:250,name:names[0],color:"#9b86ff"},
-      {x:305,y:300,r:145,name:names[1],color:"#ffb779"},
-      {x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
+      {id:ids[0],x:390,y:300,r:250,name:names[0],color:"#9b86ff"},
+      {id:ids[1],x:305,y:300,r:145,name:names[1],color:"#ffb779"},
+      {id:ids[2],x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
     ];
     if(ids.length===3&&subset(ids[0],ids[2]))return [
-      {x:400,y:300,r:145,name:names[0],color:"#9b86ff"},
-      {x:300,y:300,r:185,name:names[1],color:"#ffb779"},
-      {x:400,y:300,r:250,name:names[2],color:"#66d8c1"}
+      {id:ids[0],x:400,y:300,r:145,name:names[0],color:"#9b86ff"},
+      {id:ids[1],x:300,y:300,r:185,name:names[1],color:"#ffb779"},
+      {id:ids[2],x:400,y:300,r:250,name:names[2],color:"#66d8c1"}
     ];
     return [
-      {x:300,y:250,r:205,name:names[0],color:"#9b86ff"},
-      {x:500,y:250,r:205,name:names[1],color:"#ffb779"},
-      {x:400,y:390,r:205,name:names[2],color:"#66d8c1"}
+      {id:ids[0],x:300,y:250,r:205,name:names[0],color:"#9b86ff"},
+      {id:ids[1],x:500,y:250,r:205,name:names[1],color:"#ffb779"},
+      {id:ids[2],x:400,y:390,r:205,name:names[2],color:"#66d8c1"}
     ];
   })();
   let scale=1,tx=0,ty=0,grid=false,selected=null,anim=null,raf=0;
   const pointers=new Map();
   let gesture=null;
   const world={w:800,h:600};
-  const membershipAt=(x,y)=>circles.slice(0,ids.length).filter(c=>(x-c.x)**2+(y-c.y)**2<c.r*c.r).map(c=>c.name);
+  const membershipAt=(x,y)=>circles.slice(0,ids.length).filter(c=>(x-c.x)**2+(y-c.y)**2<c.r*c.r).map(c=>c.id);
   const groupFor=(members)=>groups.find(g=>g.playlistIds.length===members.length&&g.playlistIds.every(id=>members.includes(names[ids.indexOf(id)])));
-  const regionKey=(members)=>members.map(name=>ids[names.indexOf(name)]).filter(Boolean).sort().join("|");
+  const regionKey=(members)=>members.slice().sort().join("|");
   const matchingGroup=(members)=>groups.find(g=>g.playlistIds.slice().sort().join("|")===regionKey(members));
   const screenToWorld=(x,y)=>({x:(x-tx)/scale,y:(y-ty)/scale});
   const resize=()=>{
@@ -296,7 +296,7 @@ function initVennCanvas(analysis) {
     const matched=analysis.vennGroups.filter(g=>g.playlistIds.filter(id=>ids.slice(0,3).includes(id)).sort().join("|")===chosen);
     const tracks=[...new Map(matched.flatMap(g=>g.tracks||[]).map(track=>[track.identifiers?.[0]?.id||track.title+"::"+(track.artists||[]).join("|"),track])).values()];
     detail.hidden=false;
-    detail.innerHTML='<div class="panel-heading"><div><h4>Selected intersection</h4><p>'+esc(selected.members.join(" ∩ "))+' · '+tracks.length+' tracks</p></div><button class="icon-button" type="button" data-venn-close aria-label="Close details">×</button></div><div class="venn-track-list" id="venn-track-list"></div>';
+    detail.innerHTML='<div class="panel-heading"><div><h4>Selected intersection</h4><p>'+esc(selected.members.map(id=>names[ids.indexOf(id)]||id).join(" ∩ "))+' · '+tracks.length+' tracks</p></div><button class="icon-button" type="button" data-venn-close aria-label="Close details">×</button></div><div class="venn-track-list" id="venn-track-list"></div>';
     if(tracks.length)renderTrackList(detail.querySelector("#venn-track-list"),{name:"Selected intersection",provider:"kugou",sourceId:"venn-selection",tracks},(track,trigger)=>dialog.open(track,trigger));
     else detail.insertAdjacentHTML("beforeend",'<p>No track-level records are available for this intersection.</p>');
     detail.querySelector("[data-venn-close]").addEventListener("click",()=>{detail.hidden=true;});

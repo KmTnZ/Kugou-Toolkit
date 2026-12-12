@@ -39,7 +39,7 @@ test("returns clear errors for invalid JSON and unsupported structures", () => {
 test("parses supported Kugou playlist URLs and rejects unrelated hosts", () => {
   assert.equal(parseKugouPlaylistUrl("https://www.kugou.com/playlist/12345").playlistId, "12345");
   assert.equal(parseKugouPlaylistUrl("https://www.kugou.com/yy/special/index/67890.html").playlistId, "67890");
-  assert.ok(parseKugouPlaylistUrl("https://www.kugou.com/songlist/gcid_3_123456_4_0/").globalCollectionId);
+  assert.equal(parseKugouPlaylistUrl("https://www.kugou.com/songlist/gcid_3_123456_4_0/").playlistId, "123456");
   assert.throws(() => parseKugouPlaylistUrl("https://example.com/playlist/123"), /not on a supported Kugou domain/);
 });
 

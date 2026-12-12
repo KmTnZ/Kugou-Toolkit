@@ -172,3 +172,21 @@
 
 /* Five destinations in the mobile navigation. */
 @media(max-width:720px){.mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+
+/* Clickable creator cards and floating collaboration network */
+.artist-chip{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--text);text-align:left;font:inherit;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.artist-chip:hover{background:var(--surface-raised);border-color:var(--accent);transform:translateY(-2px)}
+.artist-chip strong{font-size:12px}
+.artist-chip span{font-size:10px;color:var(--muted)}
+.creator-detail{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised)}
+.collaboration-panel{overflow:hidden}
+.collab-graph-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.collab-graph{display:block;width:100%;min-width:480px;height:auto;overflow:visible}
+.collab-edge{fill:none;stroke:var(--accent);stroke-width:1;stroke-linecap:round;stroke-opacity:.52}
+.collab-node{cursor:pointer;outline:none}
+.collab-node circle{fill:var(--accent);fill-opacity:.85;stroke:var(--surface);stroke-width:2;transition:r .18s,fill-opacity .18s}
+.collab-node:hover circle,.collab-node:focus circle{fill-opacity:1;stroke:var(--text);stroke-width:2.5}
+.collab-node text{fill:var(--text);font:600 9px "DM Sans",sans-serif;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.collab-legend{margin:8px 0 0;text-align:center;color:var(--muted);font-size:10px}
+@media(max-width:520px){.collab-graph{min-width:520px}.artist-chip{padding:10px}}

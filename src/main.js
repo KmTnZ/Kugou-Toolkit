@@ -5,7 +5,6 @@ import { parsePlaylistJson } from "./importers/playlist-json.js";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
 import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
-import { parseLrc, shiftLrc, stringifyLrc } from "./lyrics/lrc.js";
 import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
@@ -19,7 +18,7 @@ const libraryStorage = {
   setItem(key, value) { if (settings.get().rememberLibrary) window.localStorage.setItem(key, value); else temporaryLibraryStorage.set(key, value); }
 };
 const library = createLibraryStore(libraryStorage);
-const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, lrc: null, importing: false, importInput: "", importStatus: [] };
+const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, importing: false, importInput: "", importStatus: [] };
 const HISTORY_MARKER = "__kugouToolkit";
 let restoringHistory = false;
 function writeHistory(layer = "page") {
@@ -225,18 +224,12 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
-function lyricsPage() {
-  return '<section class="intro-row"><div><p class="eyebrow">LYRICS TOOL</p><h2>Work with timestamped lyrics.</h2><p>Load an LRC file, adjust its timing, and export the corrected result.</p></div></section><section class="panel lyrics-workspace"><label class="field-label">LRC file<input id="lrc-file" type="file" accept=".lrc,.txt,text/plain"></label><label class="field-label">Or paste LRC content<textarea id="lrc-input" rows="9" placeholder="[00:01.20]First line&#10;[00:04.50]Second line"></textarea></label><div class="lyrics-controls"><label>Timing offset (ms)<input id="lrc-offset" type="number" value="0" step="50"></label><button class="button button-primary" id="parse-lrc">Parse lyrics</button></div><div id="lrc-preview" class="lrc-preview">' + (state.lrc ? lrcMarkup(state.lrc) : '<p class="muted">Your parsed lyrics will appear here.</p>') + '</div><button class="button button-quiet" id="export-lrc" ' + (state.lrc ? "" : "disabled") + '>Export adjusted LRC</button></section>';
-}
-function lrcMarkup(parsed) {
-  return parsed.lines.map((line) => '<div class="lrc-line"><time>' + (line.timeMs / 1000).toFixed(2) + 's</time><span>' + esc(line.text) + '</span></div>').join("") || '<p class="muted">No timestamped lines were found.</p>';
-}
 function render() {
   const page = state.page;
   document.documentElement.dataset.theme = settings.get().theme;
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
-  const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Lyrics";
-  const content = ({ overview, "playlist-analyzer": analyzer, "music-style-analysis": stylesPage, library: libraryPage, settings: settingsPage, lyrics: lyricsPage })[page]();
+  const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Overview";
+  const content = ({ overview, "playlist-analyzer": analyzer, "music-style-analysis": stylesPage, library: libraryPage, settings: settingsPage })[page]();
   app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
@@ -383,11 +376,6 @@ function bindEvents() {
     notify(event.target.checked ? "Library persistence enabled." : "Library will only remain available for this session.");
   });
   document.querySelector("#reset-data")?.addEventListener("click",()=>{if(confirm("Reset all local playlists and preferences?")){library.clear();settings.reset();state.imported=[];state.selectedIds=[];state.currentAnalysis=null;render();}});
-  document.querySelector("#lrc-file")?.addEventListener("change",async(event)=>{const file=event.target.files?.[0];if(file)document.querySelector("#lrc-input").value=await file.text();});
-  document.querySelector("#parse-lrc")?.addEventListener("click",()=>{
-    try{const parsed=parseLrc(document.querySelector("#lrc-input").value);state.lrc=shiftLrc(parsed,Number(document.querySelector("#lrc-offset").value)||0);document.querySelector("#lrc-preview").innerHTML=lrcMarkup(state.lrc);document.querySelector("#export-lrc").disabled=false;}
-    catch(error){notify(error.message,"error");}
-  });
-  document.querySelector("#export-lrc")?.addEventListener("click",()=>{if(state.lrc)download("adjusted-lyrics.lrc",stringifyLrc(state.lrc));});
+
 }
 render();

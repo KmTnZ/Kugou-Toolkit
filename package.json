@@ -1,0 +1,14 @@
+{
+  "name": "kugou-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A modular toolkit for Kugou-related music workflows.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "test:core": "node --test test/module-registry.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

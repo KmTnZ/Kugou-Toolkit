@@ -49,6 +49,27 @@ test("groups tracks by exact playlist membership for Venn visualization", () => 
   assert.equal(result.totalUniqueTrackCount, 4);
 });
 
+test("does not match title-only tracks across playlists when artist and provider IDs are missing", () => {
+  const result = analyzePlaylists([
+    playlist("A", [track("Unknown recording", [])], "a"),
+    playlist("B", [track("Unknown recording", [])], "b")
+  ]);
+
+  assert.equal(result.pairwise[0].sharedTrackCount, 0);
+  assert.equal(result.totalUniqueTrackCount, 2);
+});
+
+test("still counts repeated title-only entries inside the same playlist", () => {
+  const result = analyzePlaylists([
+    playlist("A", [track("Unknown recording", []), track("Unknown recording", [])], "a"),
+    playlist("B", [track("Different recording", [])], "b")
+  ]);
+
+  assert.equal(result.playlists[0].uniqueTrackCount, 1);
+  assert.equal(result.playlists[0].duplicateEntryCount, 1);
+  assert.equal(result.totalUniqueTrackCount, 2);
+});
+
 test("counts repeated entries without treating them as separate set members", () => {
   const result = analyzePlaylists([
     playlist("A", [track("Repeat"), track("Repeat"), track("Unique")], "a"),

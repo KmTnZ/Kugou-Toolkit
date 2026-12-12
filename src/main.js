@@ -729,79 +729,6 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Network motion</strong><p>Choose how creator connections move.</p></div><select id="setting-network-motion"><option value="soft" '+ (current.networkMotionMode==="soft"?"selected":"") + '>Soft</option><option value="plastic" '+ (current.networkMotionMode==="plastic"?"selected":"") + '>Plastic</option></select></div>' +
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
-let viewportListFitFrame = 0;
-let viewportListFitTimer = 0;
-let lastViewportListFitAt = 0;
-let viewportListResizeObserver = null;
-function viewportListFitInterval() {
-  const cores = Number(navigator.hardwareConcurrency) || 0;
-  const memory = Number(navigator.deviceMemory) || 0;
-  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  const slowConnection = connection?.saveData || ["slow-2g", "2g"].includes(connection?.effectiveType);
-  if (slowConnection || (cores > 0 && cores <= 4) || (memory > 0 && memory <= 4)) return 120;
-  if ((cores > 0 && cores <= 8) || (memory > 0 && memory <= 8) || connection?.effectiveType === "3g") return 80;
-  return 48;
-}
-function fitViewportLists() {
-  const selectors = ".viewport-list-scroll, .table-wrap, .selection-list, .library-list, .artist-grid, .membership-list, .genre-list, .track-list-scroll, .venn-track-list, .lrc-preview";
-  const lists = document.querySelectorAll(selectors);
-  const mobileNav = document.querySelector(".mobile-nav");
-  const navStyle = mobileNav ? getComputedStyle(mobileNav) : null;
-  const navVisible = mobileNav && navStyle.display !== "none" && navStyle.visibility !== "hidden";
-  const navReserve = navVisible ? mobileNav.getBoundingClientRect().height : 0;
-  const bottomReserve = navReserve + 48;
-  const viewportHeight = window.visualViewport?.height || window.innerHeight;
-  lists.forEach((list) => {
-    list.style.height = "auto";
-    const rect = list.getBoundingClientRect();
-    // Convert the element's viewport-relative position to a stable document
-    // position. Scrolling changes rect.top and scrollY by opposite amounts,
-    // so their sum stays constant until the layout itself changes.
-    const layoutTop = Math.max(0, rect.top + window.scrollY);
-    const available = Math.max(0, Math.floor(viewportHeight - layoutTop - bottomReserve));
-    list.style.maxHeight = available + "px";
-    if (list.scrollHeight > available + 1 && available > 0) {
-      list.style.height = available + "px";
-    } else {
-      list.style.height = "auto";
-    }
-  });
-}
-function scheduleViewportListFit() {
-  if (viewportListFitFrame || viewportListFitTimer) return;
-  const now = performance.now();
-  const interval = viewportListFitInterval();
-  const delay = lastViewportListFitAt ? Math.max(0, interval - (now - lastViewportListFitAt)) : 0;
-  const run = () => {
-    viewportListFitTimer = 0;
-    viewportListFitFrame = requestAnimationFrame(() => {
-      viewportListFitFrame = 0;
-      lastViewportListFitAt = performance.now();
-      fitViewportLists();
-    });
-  };
-  if (delay > 0) viewportListFitTimer = window.setTimeout(run, delay);
-  else run();
-}
-let viewportListMutationObserver = null;
-function observeViewportLists() {
-  viewportListResizeObserver?.disconnect();
-  viewportListMutationObserver?.disconnect();
-  if (typeof ResizeObserver !== "undefined") {
-    viewportListResizeObserver = new ResizeObserver(scheduleViewportListFit);
-    document.querySelectorAll(".page-content, .panel, .result-panel").forEach((element) => viewportListResizeObserver.observe(element));
-  }
-  const pageContent = document.querySelector(".page-content");
-  if (pageContent && typeof MutationObserver !== "undefined") {
-    viewportListMutationObserver = new MutationObserver(scheduleViewportListFit);
-    viewportListMutationObserver.observe(pageContent, { childList: true, subtree: true });
-  }
-  scheduleViewportListFit();
-}
-// List height depends on viewport dimensions and layout position, never scroll position.
-window.addEventListener("resize", scheduleViewportListFit, { passive: true });
-window.visualViewport?.addEventListener("resize", scheduleViewportListFit, { passive: true });
-
 function render() {
   const page = state.page;
   document.documentElement.dataset.theme = settings.get().theme;
@@ -811,7 +738,6 @@ function render() {
   app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
-  observeViewportLists();
   if(state.currentAnalysis)initVennCanvas(state.currentAnalysis);
 }
 function showTracks(playlist, slot) {
@@ -896,7 +822,6 @@ function updateCreatorDetail(creatorIndex) {
   if (!creator || !slot) return;
   slot.innerHTML = '<div class="creator-detail"><div class="panel-heading"><div><h3>' + esc(creator.name) + '</h3><p>' + creator.tracks.length + ' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
   renderTrackList(slot.querySelector("#creator-track-list"), { name: creator.name, provider: "library", sourceId: "creator-" + creatorIndex, tracks: creator.tracks }, (track, trigger) => dialog.open(track, trigger));
-  scheduleViewportListFit();
   slot.querySelector("#close-creator-detail").addEventListener("click", () => slot.replaceChildren());
 }
 function bindEvents() {

@@ -181,7 +181,7 @@ function vennMarkup(result) {
   });
   const config = {
     ids: visibleIds,
-    names: names.slice(0, 3),
+    names: names.slice(0, visibleIds.length),
     groups: [...summaryMap.values()].filter((group) => group.trackCount > 0)
   };
   return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Drag to pan · Wheel or pinch to zoom · Select a region to inspect its tracks</p></div></div>' +
@@ -189,7 +189,6 @@ function vennMarkup(result) {
       '<div class="venn-canvas-viewport">' +
         '<canvas class="venn-canvas" aria-label="Interactive playlist overlap diagram. Select a region to highlight its tracks." role="img"></canvas>' +
         '<div class="venn-canvas-toolbar" role="toolbar" aria-label="Diagram controls">' +
-          '<button class="venn-icon-button" type="button" data-venn-grid aria-pressed="false" aria-label="Show grid" title="Show grid"><span aria-hidden="true">▦</span></button>' +
           '<button class="venn-icon-button" type="button" data-venn-zoom-out aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>' +
           '<span class="venn-zoom-level" aria-live="polite">100%</span>' +
           '<button class="venn-icon-button" type="button" data-venn-zoom-in aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">＋</span></button>' +
@@ -207,7 +206,6 @@ function initVennCanvas(analysis) {
   const canvas = shell.querySelector("canvas");
   const ctx = canvas.getContext("2d");
   const viewport = shell.querySelector(".venn-canvas-viewport");
-  const gridButton = shell.querySelector("[data-venn-grid]");
   const resetButton = shell.querySelector("[data-venn-reset]");
   const zoomInButton = shell.querySelector("[data-venn-zoom-in]");
   const zoomOutButton = shell.querySelector("[data-venn-zoom-out]");
@@ -222,6 +220,21 @@ function initVennCanvas(analysis) {
     const subset = (member, container) => analysis.vennGroups
       .filter((group) => group.playlistIds.includes(member) && !group.playlistIds.includes(container))
       .reduce((sum, group) => sum + group.trackCount, 0) === 0;
+    if (ids.length === 1) return [
+      { id: ids[0], x: 400, y: 300, r: 190, name: names[0], color: "#9b86ff" }
+    ];
+    if (ids.length === 2 && subset(ids[0], ids[1])) return [
+      { id: ids[0], x: 390, y: 300, r: 135, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 400, y: 300, r: 245, name: names[1], color: "#ffb779" }
+    ];
+    if (ids.length === 2 && subset(ids[1], ids[0])) return [
+      { id: ids[0], x: 400, y: 300, r: 245, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 390, y: 300, r: 135, name: names[1], color: "#ffb779" }
+    ];
+    if (ids.length === 2) return [
+      { id: ids[0], x: 310, y: 300, r: 205, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 490, y: 300, r: 205, name: names[1], color: "#ffb779" }
+    ];
     if (ids.length === 3 && subset(ids[0], ids[1])) return [
       { id: ids[0], x: 305, y: 300, r: 145, name: names[0], color: "#9b86ff" },
       { id: ids[1], x: 390, y: 300, r: 250, name: names[1], color: "#ffb779" },
@@ -250,7 +263,6 @@ function initVennCanvas(analysis) {
   let maxScale = 6;
   let tx = 0;
   let ty = 0;
-  let grid = false;
   let selected = null;
   let highlightCanvas = null;
   let animation = null;
@@ -274,10 +286,12 @@ function initVennCanvas(analysis) {
     const visible = 44;
     const contentWidth = world.w * scale;
     const contentHeight = world.h * scale;
-    if (contentWidth <= rect.width) tx = (rect.width - contentWidth) / 2;
-    else tx = clamp(tx, rect.width - visible - contentWidth, visible - contentWidth);
-    if (contentHeight <= rect.height) ty = (rect.height - contentHeight) / 2;
-    else ty = clamp(ty, rect.height - visible - contentHeight, visible - contentHeight);
+    const minX = Math.min(visible - contentWidth, rect.width - visible - contentWidth);
+    const maxX = Math.max(visible - contentWidth, rect.width - visible);
+    const minY = Math.min(visible - contentHeight, rect.height - visible - contentHeight);
+    const maxY = Math.max(visible - contentHeight, rect.height - visible);
+    tx = clamp(tx, minX, maxX);
+    ty = clamp(ty, minY, maxY);
   };
 
   const setZoom = (nextScale, anchorX, anchorY) => {
@@ -365,18 +379,6 @@ function initVennCanvas(analysis) {
     return best || { x: 400, y: 300 };
   };
 
-  const drawGrid = () => {
-    if (!grid) return;
-    ctx.strokeStyle = "rgba(150,160,185,.12)";
-    ctx.lineWidth = 1 / scale;
-    for (let x = 0; x <= world.w; x += 40) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.h); ctx.stroke();
-    }
-    for (let y = 0; y <= world.h; y += 40) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.w, y); ctx.stroke();
-    }
-  };
-
   const drawSetLabels = (rect, dpr) => {
     const occupied = [];
     ctx.font = "600 13px system-ui,sans-serif";
@@ -424,7 +426,6 @@ function initVennCanvas(analysis) {
     ctx.save();
     ctx.translate(tx, ty);
     ctx.scale(scale, scale);
-    drawGrid();
     circles.forEach((circle) => {
       ctx.beginPath();
       ctx.arc(circle.x, circle.y, circle.r, 0, Math.PI * 2);
@@ -532,6 +533,7 @@ function initVennCanvas(analysis) {
 
   viewport.addEventListener("pointerdown", (event) => {
     if (event.target.closest(".venn-canvas-toolbar")) return;
+    if (event.cancelable) event.preventDefault();
     viewport.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 1) {
@@ -551,6 +553,7 @@ function initVennCanvas(analysis) {
 
   viewport.addEventListener("pointermove", (event) => {
     if (!pointers.has(event.pointerId)) return;
+    if (event.cancelable) event.preventDefault();
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 2 && gesture?.pinch) {
       const points = [...pointers.values()];
@@ -593,13 +596,6 @@ function initVennCanvas(analysis) {
   viewport.addEventListener("pointerup", endPointer);
   viewport.addEventListener("pointercancel", endPointer);
 
-  gridButton.addEventListener("click", () => {
-    grid = !grid;
-    gridButton.setAttribute("aria-pressed", String(grid));
-    gridButton.setAttribute("aria-label", grid ? "Hide grid" : "Show grid");
-    gridButton.title = grid ? "Hide grid" : "Show grid";
-    draw();
-  });
   zoomInButton.addEventListener("click", () => setZoom(scale * 1.25));
   zoomOutButton.addEventListener("click", () => setZoom(scale / 1.25));
   resetButton.addEventListener("click", resize);

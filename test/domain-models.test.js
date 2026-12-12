@@ -67,6 +67,7 @@ test("normalizes playlists while preserving order and duplicate tracks", () => {
     description: "  A test playlist. ",
     provider: "kugou",
     sourceId: "playlist-001",
+    reportedTrackCount: 80,
     tracks: [
       { title: "Track A", artists: ["Artist A"] },
       { title: "Track B", artists: ["Artist B"] },
@@ -79,6 +80,7 @@ test("normalizes playlists while preserving order and duplicate tracks", () => {
   assert.equal(playlist.provider, "kugou");
   assert.equal(playlist.sourceId, "playlist-001");
   assert.equal(playlist.trackCount, 3);
+  assert.equal(playlist.reportedTrackCount, 80);
   assert.deepEqual(playlist.tracks.map((track) => track.title), ["Track A", "Track B", "Track A"]);
   assert.ok(Object.isFrozen(playlist));
   assert.ok(Object.isFrozen(playlist.tracks));

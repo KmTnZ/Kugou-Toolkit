@@ -45,6 +45,13 @@ window.addEventListener("popstate", restoreHistory);
 history.replaceState({ ...(history.state || {}), [HISTORY_MARKER]: { page: state.page, layer: "page" } }, "", location.href);
 const app = document.querySelector("#app");
 const dialog = createTrackDetailDialog({
+  onOpen: () => {
+    if (history.state?.[HISTORY_MARKER]?.layer !== "track-list") writeHistory("track-list");
+    writeHistory("track-dialog");
+  },
+  onClose: (reason) => {
+    if (reason !== "history" && history.state?.[HISTORY_MARKER]?.layer === "track-dialog") history.back();
+  },
   loadGenres: async (track) => {
     const known = [...track.genres, ...track.styleEvidence.map((item) => item.label)];
     if (known.length) return known;
@@ -69,6 +76,11 @@ function playlists() {
     }
   });
   return combined;
+}
+function playlistCountLabel(playlist) {
+  const loaded = Number(playlist.trackCount) || 0;
+  const reported = Number(playlist.reportedTrackCount) || loaded;
+  return reported > loaded ? loaded + " loaded / " + reported + " total" : loaded + " tracks";
 }
 function isPlaylistInLibrary(playlist, records = library.list()) {
   const firstTrackKey = (item) => {
@@ -103,8 +115,8 @@ function download(filename, content, type) {
 }
 function go(page) {
   if (!page || page === state.page) return;
-  writeHistory("page");
   state.page = page;
+  writeHistory("page");
   render();
 }
 function nav() {
@@ -118,7 +130,7 @@ function empty(title, description) {
   return '<div class="empty-state"><span class="empty-symbol">♫</span><h3>' + title + '</h3><p>' + description + '</p></div>';
 }
 function playlistCard(item, index) {
-  return '<article class="playlist-card"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="playlist-card-info"><strong>' + esc(item.name) + '</strong><span>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</span></div><span class="playlist-card-arrow">›</span></article>';
+  return '<article class="playlist-card"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="playlist-card-info"><strong>' + esc(item.name) + '</strong><span>' + playlistCountLabel(item) + ' · ' + esc(item.provider || "Imported") + '</span></div><span class="playlist-card-arrow">›</span></article>';
 }
 function overview() {
   const items = playlists();
@@ -144,10 +156,10 @@ function analyzer() {
   const rows = items.map((item, index) => {
     const id = item.sourceId || "index-" + index;
     const saved = isPlaylistInLibrary(item, savedRecords);
-    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + (saved ? ' · In Library' : '') + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
+    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + playlistCountLabel(item) + ' · ' + esc(item.provider || "Imported") + (saved ? ' · In Library' : '') + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
   }).join("");
   return '<section class="intro-row"><div><p class="eyebrow">PLAYLIST ANALYZER</p><h2>Connect. Compare. Discover.</h2><p>Add Kugou playlist links or import JSON files. Every source is added to the queue automatically.</p></div></section>' +
-    '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste one or more Kugou playlist links. Press Enter or paste to add.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><textarea id="playlist-url-input" rows="2" inputmode="url" autocomplete="url" placeholder="Paste a Kugou playlist link&#10;Add multiple links on separate lines" aria-label="Kugou playlist URLs">' + esc(state.importInput) + '</textarea><button class="button button-primary" id="connect-playlist" ' + (state.importing ? 'disabled data-loading="true"' : '') + '>' + (state.importing ? 'Connecting' : 'Connect') + '</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p>' + (state.importStatus.length ? '<div class="import-status-list" aria-live="polite">' + state.importStatus.map((item) => '<div class="import-status-item" data-status="' + item.status + '"><span>' + esc(item.url) + '</span><strong>' + esc(item.message) + '</strong></div>').join('') + '</div>' : '') + '<div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
+    '<section class="panel import-panel"><div class="panel-heading"><div><h3>Connect a playlist</h3><p>Paste links on separate lines, then select Connect. Use Ctrl/⌘ + Enter as a shortcut.</p></div><span class="import-mark">↗</span></div><div class="url-import-row"><textarea id="playlist-url-input" rows="2" inputmode="url" autocomplete="url" placeholder="Paste a Kugou playlist link&#10;Add multiple links on separate lines" aria-label="Kugou playlist URLs">' + esc(state.importInput) + '</textarea><button class="button button-primary" id="connect-playlist" ' + (state.importing ? 'disabled data-loading="true"' : '') + '>' + (state.importing ? 'Connecting' : 'Connect') + '</button></div><p class="import-hint">Multiple links can be pasted on separate lines. Public playlist access is required.</p>' + (state.importStatus.length ? '<div class="import-status-list" aria-live="polite">' + state.importStatus.map((item) => '<div class="import-status-item" data-status="' + item.status + '"><span>' + esc(item.url) + '</span><strong>' + esc(item.message) + '</strong></div>').join('') + '</div>' : '') + '<div class="file-import-row"><label class="button button-quiet file-button">Import JSON files<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label><span>Multiple files supported</span></div></section>' +
     '<section class="panel"><div class="panel-heading"><div><h3>Playlist queue</h3><p>' + items.length + ' playlist(s) available for analysis</p></div><button class="button button-quiet" id="clear-imports">Clear imported</button></div>' +
     (items.length ? '<div class="selection-list">' + rows + '</div>' : empty("Your queue is empty","Connect a Kugou playlist or import one or more JSON files to start.")) +
     '<div class="panel-actions"><span class="selection-hint">Select playlists to save; select at least two to compare.</span><button class="button button-quiet" id="add-selected-library" ' + (!selectedItems.length || !unsavedSelected.length ? "disabled" : "") + '>' + addLabel + '</button><button class="button button-primary" id="run-analysis" ' + (selectedItems.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
@@ -692,7 +704,7 @@ function stylesPage() {
 }
 function libraryPage() {
   const records = library.list();
-  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + record.playlist.trackCount + ' tracks · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
+  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + playlistCountLabel(record.playlist) + ' · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
   return '<section class="intro-row"><div><p class="eyebrow">YOUR COLLECTION</p><h2>A home for your saved playlists.</h2><p>Saved playlists stay in this browser. Open a playlist, inspect its tracks, or export its data.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import playlists</button></section><section class="panel"><div class="panel-heading"><div><h3>Saved playlists</h3><p>' + records.length + ' item(s) in your library</p></div><button class="button button-quiet" id="clear-library" ' + (records.length ? "" : "disabled") + '>Clear library</button></div>' + (records.length ? '<div class="library-list">' + rows + '</div>' : empty("No saved playlists","Use the Playlist Analyzer to import and save your first playlist.")) + '</section><div id="library-track-slot"></div>';
 }
 function settingsPage() {
@@ -717,7 +729,7 @@ function render() {
 function showTracks(playlist, slot) {
   if (!slot) return;
   writeHistory("track-list");
-  slot.innerHTML = '<section class="panel track-list-panel"><div class="panel-heading"><div><p class="eyebrow">PLAYLIST CONTENTS</p><h3>' + esc(playlist.name) + '</h3><p>' + playlist.trackCount + ' tracks · Select a track to view its details</p></div><button class="icon-button" id="close-track-list" aria-label="Close track list">×</button></div><div id="track-list-rows" class="track-list-rows"></div><div class="track-list-actions"><button class="button button-primary" id="save-playlist">Save to Library</button><button class="button button-quiet" id="export-playlist">Export JSON</button></div></section>';
+  slot.innerHTML = '<section class="panel track-list-panel"><div class="panel-heading"><div><p class="eyebrow">PLAYLIST CONTENTS</p><h3>' + esc(playlist.name) + '</h3><p>' + playlistCountLabel(playlist) + ' · Select a track to view its details</p></div><button class="icon-button" id="close-track-list" aria-label="Close track list">×</button></div><div id="track-list-rows" class="track-list-rows"></div><div class="track-list-actions"><button class="button button-primary" id="save-playlist">Save to Library</button><button class="button button-quiet" id="export-playlist">Export JSON</button></div></section>';
   renderTrackList(slot.querySelector("#track-list-rows"), playlist, (track, trigger) => dialog.open(track, trigger));
   slot.querySelector("#close-track-list").addEventListener("click", () => {
     slot.replaceChildren();
@@ -745,9 +757,14 @@ async function importKugouUrls(raw) {
     state.importStatus[index].status = "loading";
     state.importStatus[index].message = "Connecting";
     render();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
     try {
       // Resolve each URL independently and publish it as soon as it succeeds.
-      const playlist = await fetchKugouPlaylist(urls[index]);
+      const playlist = await fetchKugouPlaylist(urls[index], {
+        signal: controller.signal,
+        timeoutMs: 20000
+      });
       const duplicate = playlists().some((item) => item.sourceId && item.sourceId === playlist.sourceId);
       if (duplicate) {
         state.importStatus[index].status = "duplicate";
@@ -758,16 +775,26 @@ async function importKugouUrls(raw) {
         state.importStatus[index].message = "Added · " + playlist.name;
       }
     } catch (error) {
-      state.importStatus[index].status = "error";
-      state.importStatus[index].message = error?.message || "Connection failed";
+      if (controller.signal.aborted) {
+        state.importStatus[index].status = "timeout";
+        state.importStatus[index].message = "Timeout · API did not respond within 20 seconds";
+      } else {
+        state.importStatus[index].status = "error";
+        state.importStatus[index].message = error?.message || "Connection failed";
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
     render();
   }
 
   const added = state.importStatus.filter((item) => item.status === "success").length;
-  const failed = state.importStatus.filter((item) => item.status === "error").length;
+  const failed = state.importStatus.filter((item) => item.status === "error" || item.status === "timeout").length;
   state.importing = false;
-  state.importInput = "";
+  state.importInput = state.importStatus
+    .filter((item) => item.status === "error" || item.status === "timeout")
+    .map((item) => item.url)
+    .join("\n");
   render();
   if (added) notify(added + " playlist(s) added to the queue.", "success");
   if (failed) notify(failed + " playlist(s) could not be connected.", "error");

@@ -49,6 +49,10 @@ export function normalizePlaylist(input) {
   }
 
   const tracks = input.tracks.map((track) => normalizeTrack(track));
+  const reportedTrackCount = Number.isInteger(input.reportedTrackCount) &&
+    input.reportedTrackCount >= tracks.length
+    ? input.reportedTrackCount
+    : null;
 
   return Object.freeze({
     name: requiredText(input.name, "name"),
@@ -56,6 +60,7 @@ export function normalizePlaylist(input) {
     provider: optionalText(input.provider, "provider"),
     sourceId: optionalText(input.sourceId, "sourceId"),
     tracks: Object.freeze(tracks),
-    trackCount: tracks.length
+    trackCount: tracks.length,
+    ...(reportedTrackCount !== null ? { reportedTrackCount } : {})
   });
 }

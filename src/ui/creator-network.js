@@ -139,10 +139,10 @@ export function createCreatorNetwork(root, options = {}) {
           for (let j = i + 1; j < nodes.length; j++) {
             const b = nodes[j], dx = a.x - b.x, dy = a.y - b.y;
             const distance = Math.max(10, Math.hypot(dx, dy));
-            const force = (silk ? 72 : 210) / (distance * distance);
+            const force = (soft ? 72 : 210) / (distance * distance);
             let pushX = dx * force, pushY = dy * force;
             if (distance < 78) {
-              const collision = (78 - distance) * (silk ? .00055 : .002);
+              const collision = (78 - distance) * (soft ? .00055 : .002);
               pushX += dx / distance * collision;
               pushY += dy / distance * collision;
             }
@@ -150,8 +150,8 @@ export function createCreatorNetwork(root, options = {}) {
             if (j !== dragging) { b.vx -= pushX * dt; b.vy -= pushY * dt; }
           }
           // Soft is deliberately overdamped: it glides into place instead of storing spring energy.
-          const damping = silk ? .72 : .91;
-          const maxSpeed = silk ? 1.15 : 5;
+          const damping = soft ? .72 : .91;
+          const maxSpeed = soft ? 1.15 : 5;
           a.vx = clamp((a.vx + fx * dt) * damping, -maxSpeed, maxSpeed);
           a.vy = clamp((a.vy + fy * dt) * damping, -maxSpeed, maxSpeed);
           a.x += a.vx * dt; a.y += a.vy * dt;

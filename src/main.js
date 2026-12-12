@@ -789,12 +789,15 @@ async function importKugouUrls(raw) {
   if (added) notify(added + " playlist(s) added to the queue.", "success");
   if (failed) notify(failed + " playlist(s) could not be connected.", "error");
 }
+let activeCreatorNetwork = null;
 function bindEvents() {
+  activeCreatorNetwork?.destroy();
+  activeCreatorNetwork = null;
   const networkRoot = document.querySelector("#creator-network");
   if (networkRoot) {
     let networkData = { nodes: [], edges: [] };
     try { networkData = JSON.parse(networkRoot.dataset.network || "{}"); } catch {}
-    createCreatorNetwork(networkRoot, {
+    activeCreatorNetwork = createCreatorNetwork(networkRoot, {
       ...networkData,
       onNodeClick: (index) => document.querySelector('[data-creator-index="'+index+'"]')?.click()
     });
@@ -861,7 +864,8 @@ function bindEvents() {
     slot.innerHTML='<div class="creator-detail"><div class="panel-heading"><div><h3>'+esc(creator.name)+'</h3><p>'+creator.tracks.length+' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
     renderTrackList(slot.querySelector("#creator-track-list"),{name:creator.name,provider:"library",sourceId:"creator-"+button.dataset.creatorIndex,tracks:creator.tracks},(track,trigger)=>dialog.open(track,trigger));
     slot.querySelector("#close-creator-detail").addEventListener("click",()=>slot.replaceChildren());
-  }));  document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
+  }));
+  document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
   document.querySelectorAll("[data-membership-index]").forEach((button) => {
     button.addEventListener("click", () => {
       const index = Number(button.dataset.membershipIndex);

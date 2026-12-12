@@ -2,18 +2,18 @@ const API_ROOT = "https://musicbrainz.org/ws/2";
 let requestQueue = Promise.resolve();
 let lastRequestAt = 0;
 
-function rateLimitedFetch(url, options) {
+function rateLimitedFetch(url, options, fetchImpl = fetch) {
   const task = requestQueue.then(async () => {
     const waitMs = Math.max(0, 1100 - (Date.now() - lastRequestAt));
     if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
     lastRequestAt = Date.now();
-    return fetch(url, options);
+    return fetchImpl(url, options);
   });
   requestQueue = task.catch(() => undefined);
   return task;
 }
 
-async function getJson(url, timeoutMs = 12000) {
+async function getJson(url, timeoutMs = 12000, fetchImpl = fetch) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -21,7 +21,7 @@ async function getJson(url, timeoutMs = 12000) {
       method: "GET",
       headers: { Accept: "application/json" },
       signal: controller.signal
-    });
+    }, fetchImpl);
     if (!response.ok) throw new Error("Music metadata service returned HTTP " + response.status + ".");
     return await response.json();
   } catch (error) {
@@ -51,7 +51,7 @@ export async function fetchMusicBrainzTags(track, options = {}) {
   const query = 'recording:"' + track.title.replace(/["\\]/g, " ") +
     '" AND artist:"' + track.artists[0].replace(/["\\]/g, " ") + '"';
   const searchUrl = root + "/recording/?" + new URLSearchParams({ query, fmt: "json", limit: "5" });
-  const search = await getJson(searchUrl, options.timeoutMs);
+  const search = await getJson(searchUrl, options.timeoutMs, options.fetchImpl);
   const candidates = search.recordings ?? [];
   const exact = candidates.find((item) =>
     normalize(item.title) === normalize(track.title) &&
@@ -61,7 +61,7 @@ export async function fetchMusicBrainzTags(track, options = {}) {
 
   const lookupUrl = root + "/recording/" + encodeURIComponent(exact.id) + "?" +
     new URLSearchParams({ inc: "tags", fmt: "json" });
-  const detail = await getJson(lookupUrl, options.timeoutMs);
+  const detail = await getJson(lookupUrl, options.timeoutMs, options.fetchImpl);
   return (detail.tags ?? [])
     .filter((tag) => tag.name)
     .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))

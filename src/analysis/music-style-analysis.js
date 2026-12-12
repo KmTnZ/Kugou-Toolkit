@@ -97,6 +97,8 @@ export function analyzeMusicStyles(inputPlaylists, options = {}) {
     });
   });
 
+  for (const trackKey of classifiedTrackKeys) unknownTrackKeys.delete(trackKey);
+
   const genres = [...genreMap.values()]
     .map((item) => serializeGenre(item, classifiedTrackKeys.size))
     .sort((a, b) => b.trackCount - a.trackCount || a.label.localeCompare(b.label));

@@ -96,6 +96,8 @@ export async function fetchPlaylistOutResolved(input, options = {}) {
   return Object.freeze({
     ...playlist,
     sourceId: (options.platform || "kugou") + "-" + String(result.id ?? result.sourceId ?? query),
+    sourceUrl: query,
+    reportedTrackCount: Number(result.trackCount) || playlist.trackCount,
     description: result.trackCount && result.trackCount > result.tracks.length
       ? "Public preview: " + result.tracks.length + " of " + result.trackCount + " tracks returned."
       : playlist.description

@@ -39,6 +39,10 @@ jobs:
           cp -R src assets _site/
           touch _site/.nojekyll
           npx --yes esbuild@0.25.0 src/main.js --bundle --format=esm --target=es2022 --outfile=_site/assets/app.bundle.js
+          # Version static assets per deployment so mobile browsers don't keep stale bundles or styles.
+          sed -i "s|./assets/app.bundle.js|./assets/app.bundle.js?v=${GITHUB_SHA}|g" _site/index.html
+          sed -i "s|./src/app.css|./src/app.css?v=${GITHUB_SHA}|g" _site/index.html
+          sed -i "s|./src/ui/track-detail-dialog.css|./src/ui/track-detail-dialog.css?v=${GITHUB_SHA}|g" _site/index.html
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v4

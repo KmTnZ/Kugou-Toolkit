@@ -8,7 +8,8 @@ export const APPLICATION_NAVIGATION = Object.freeze([
 
 export const FEATURE_MODULES = Object.freeze([
   Object.freeze({ id: "playlist-analyzer", name: "Playlist Analyzer", category: "analysis" }),
-  Object.freeze({ id: "music-style-analysis", name: "Music Style Analysis", category: "analysis" })
+  Object.freeze({ id: "music-style-analysis", name: "Music Style Analysis", category: "analysis" }),
+  Object.freeze({ id: "lyrics", name: "Lyrics", category: "music-tools" })
 ]);
 
 export function getNavigationItem(id) {

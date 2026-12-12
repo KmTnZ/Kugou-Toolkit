@@ -273,7 +273,7 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
 .lrc-preview {
   max-height: min(58dvh, calc(100dvh - 300px), 520px);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   scrollbar-gutter: stable;
   padding-right: 4px;
   min-height: 0;

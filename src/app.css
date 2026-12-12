@@ -81,13 +81,13 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   display: inline-block;
   width: 1.35em;
   text-align: left;
-  content: "...";
+  content: ".";
   animation: loading-dots 1.2s steps(1, end) infinite;
 }
 @keyframes loading-dots {
-  0%, 32% { content: "..."; }
+  0%, 32% { content: "."; }
   33%, 65% { content: ".."; }
-  66%, 100% { content: "."; }
+  66%, 100% { content: "..."; }
 }
 .import-status-list {
   display: grid;

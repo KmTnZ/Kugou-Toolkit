@@ -729,7 +729,7 @@ function render() {
 function showTracks(playlist, slot) {
   if (!slot) return;
   writeHistory("track-list");
-  slot.innerHTML = '<section class="panel track-list-panel"><div class="panel-heading"><div><p class="eyebrow">PLAYLIST CONTENTS</p><h3>' + esc(playlist.name) + '</h3><p>' + playlist.trackCount + ' tracks · Select a track to view its details</p></div><button class="icon-button" id="close-track-list" aria-label="Close track list">×</button></div><div id="track-list-rows" class="track-list-rows"></div><div class="track-list-actions"><button class="button button-primary" id="save-playlist">Save to Library</button><button class="button button-quiet" id="export-playlist">Export JSON</button></div></section>';
+  slot.innerHTML = '<section class="panel track-list-panel"><div class="panel-heading"><div><p class="eyebrow">PLAYLIST CONTENTS</p><h3>' + esc(playlist.name) + '</h3><p>' + playlistCountLabel(playlist) + ' · Select a track to view its details</p></div><button class="icon-button" id="close-track-list" aria-label="Close track list">×</button></div><div id="track-list-rows" class="track-list-rows"></div><div class="track-list-actions"><button class="button button-primary" id="save-playlist">Save to Library</button><button class="button button-quiet" id="export-playlist">Export JSON</button></div></section>';
   renderTrackList(slot.querySelector("#track-list-rows"), playlist, (track, trigger) => dialog.open(track, trigger));
   slot.querySelector("#close-track-list").addEventListener("click", () => {
     slot.replaceChildren();
@@ -789,7 +789,7 @@ async function importKugouUrls(raw) {
   }
 
   const added = state.importStatus.filter((item) => item.status === "success").length;
-  const failed = state.importStatus.filter((item) => item.status === "error").length;
+  const failed = state.importStatus.filter((item) => item.status === "error" || item.status === "timeout").length;
   state.importing = false;
   state.importInput = state.importStatus
     .filter((item) => item.status === "error" || item.status === "timeout")

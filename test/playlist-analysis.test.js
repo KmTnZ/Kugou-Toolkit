@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analyzePlaylists, getTrackIdentity } from "../src/analysis/playlist-analysis.js";
+
+const track = (title, artists = ["Artist"], identifiers = []) => ({
+  title, artists, identifiers
+});
+const playlist = (name, tracks, sourceId) => ({
+  name, tracks, sourceId, provider: "kugou"
+});
+
+test("uses Kugou identifiers before title and artist fallback", () => {
+  const a = track("Different title", ["Artist"], [{ provider: "kugou-hash", id: "ABC123" }]);
+  const b = track("Another title", ["Other"], [{ provider: "kugou-hash", id: "abc123" }]);
+  assert.equal(getTrackIdentity(a), getTrackIdentity(b));
+});
+
+test("fallback identity normalizes text but preserves version distinctions", () => {
+  assert.equal(getTrackIdentity(track("Song — Name", ["ARTIST"])), getTrackIdentity(track("song name", ["Artist"])));
+  assert.notEqual(getTrackIdentity(track("Song", ["Artist"])), getTrackIdentity(track("Song (Live)", ["Artist"])));
+  assert.notEqual(getTrackIdentity(track("Song (Remix)", ["Artist"])), getTrackIdentity(track("Song", ["Artist"])));
+});
+
+test("computes pairwise intersections, differences, Jaccard similarity and artist overlap", () => {
+  const result = analyzePlaylists([
+    playlist("A", [track("One", ["Alpha"]), track("Two", ["Beta"])], "a"),
+    playlist("B", [track("Two", ["Beta"]), track("Three", ["Gamma"])], "b")
+  ]);
+
+  assert.equal(result.pairwise.length, 1);
+  assert.equal(result.pairwise[0].sharedTrackCount, 1);
+  assert.equal(result.pairwise[0].leftOnlyTrackCount, 1);
+  assert.equal(result.pairwise[0].rightOnlyTrackCount, 1);
+  assert.equal(result.pairwise[0].trackSimilarity, 1 / 3);
+  assert.equal(result.pairwise[0].sharedArtistCount, 1);
+  assert.equal(result.pairwise[0].artistSimilarity, 1 / 3);
+});
+
+test("groups tracks by exact playlist membership for Venn visualization", () => {
+  const result = analyzePlaylists([
+    playlist("A", [track("Shared"), track("Only A")], "a"),
+    playlist("B", [track("Shared"), track("Only B")], "b"),
+    playlist("C", [track("Shared"), track("Only C")], "c")
+  ]);
+
+  const shared = result.vennGroups.find((group) => group.playlistIds.length === 3);
+  assert.equal(shared.trackCount, 1);
+  assert.deepEqual(shared.playlistIds, ["a", "b", "c"]);
+  assert.equal(result.totalUniqueTrackCount, 4);
+});
+
+test("counts repeated entries without treating them as separate set members", () => {
+  const result = analyzePlaylists([
+    playlist("A", [track("Repeat"), track("Repeat"), track("Unique")], "a"),
+    playlist("B", [track("Repeat")], "b")
+  ]);
+
+  assert.equal(result.playlists[0].uniqueTrackCount, 2);
+  assert.equal(result.playlists[0].duplicateEntryCount, 1);
+  assert.equal(result.duplicateEntryCount, 1);
+  assert.equal(result.pairwise[0].sharedTrackCount, 1);
+});
+
+test("requires at least two playlists and rejects duplicate playlist IDs", () => {
+  assert.throws(() => analyzePlaylists([playlist("Only", [], "one")]), /at least two/);
+  assert.throws(() => analyzePlaylists([
+    playlist("A", [], "same"), playlist("B", [], "same")
+  ]), /Duplicate playlist sourceId/);
+});

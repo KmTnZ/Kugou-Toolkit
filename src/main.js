@@ -10,6 +10,7 @@ import { parseLrc, shiftLrc, stringifyLrc } from "./lyrics/lrc.js";
 import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
+import { fetchLyrics } from "./providers/lyrics-client.js";
 
 const library = createLibraryStore(window.localStorage);
 const settings = createSettingsStore(window.localStorage);
@@ -21,9 +22,7 @@ const dialog = createTrackDetailDialog({
     if (known.length) return known;
     throw new Error("No genre metadata source is connected. Import tracks with genre metadata to view tags here.");
   },
-  loadLyrics: async () => {
-    throw new Error("No lyrics provider is connected yet. The request is kept separate so a provider can be added without loading lyrics for every track.");
-  }
+  loadLyrics: async (track) => fetchLyrics(track)
 });
 
 function esc(value) {

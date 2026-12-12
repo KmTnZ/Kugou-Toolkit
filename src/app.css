@@ -167,6 +167,8 @@
   .membership-count{grid-column:1}
   .membership-names{grid-column:1;grid-row:2}
   .membership-chevron{grid-column:2;grid-row:1 / span 2}
+  .import-status-item{flex-direction:column;gap:4px}
+  .import-status-item strong{max-width:100%;text-align:left}
 }
 
 

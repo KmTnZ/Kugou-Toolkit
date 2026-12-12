@@ -2,7 +2,7 @@ import { APPLICATION_NAVIGATION } from "./core/navigation.js";
 import { createLibraryStore } from "./core/library-store.js";
 import { createSettingsStore } from "./core/settings-store.js";
 import { parsePlaylistJson } from "./importers/playlist-json.js";
-import { fetchKugouPlaylist } from "./providers/kugou-playlist-client.js";
+import { fetchKugouPlaylist, fetchKugouTrackDetails } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
 import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
 import { parseLrc, shiftLrc, stringifyLrc } from "./lyrics/lrc.js";
@@ -29,7 +29,8 @@ const dialog = createTrackDetailDialog({
     if (tags.length) return tags;
     throw new Error("No matching recording or community tags were found.");
   },
-  loadLyrics: async (track) => fetchLyrics(track)
+  loadLyrics: async (track) => fetchLyrics(track),
+  loadTrackDetails: async (track) => fetchKugouTrackDetails(track)
 });
 
 function esc(value) {

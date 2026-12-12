@@ -28,7 +28,7 @@ export function parseKugouPlaylistUrl(value) {
     url.searchParams.get("id") ??
     url.searchParams.get("listid") ??
     url.searchParams.get("specialid");
-  const globalNumericId = globalId?.match(/^gcid_\\d+_(\\d+)/i)?.[1] ?? null;
+    const globalNumericId = globalId?.match(/^gcid_\d+_(\d+)/i)?.[1] ?? null;
   const playlistId = pathId ?? queryId ?? globalNumericId;
 
   if (!playlistId && !globalId) {

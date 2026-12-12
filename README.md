@@ -1,33 +1,27 @@
 # Kugou Toolkit
 
-Kugou Toolkit is a modular music workspace for importing, organizing, inspecting, and analyzing playlist data. It focuses on Kugou music workflows while keeping its data model and feature modules independent of any single music platform.
+Kugou Toolkit is a browser-based collection of music tools for importing, comparing, and exploring playlist data.
 
-## Workspace
-
-### Overview
-
-Provides a summary of the local music workspace and direct access to its tools.
+## Tools
 
 ### Playlist Analyzer
 
-Imports playlist data from JSON files, displays playlist tracks, compares multiple playlists, identifies shared and unique tracks, measures playlist similarity, groups tracks by playlist membership, detects repeated entries, and exports playlist or analysis data as TXT and JSON.
-
-Selecting a track opens its detail dialog, which presents available cover artwork, artist and producer credits, genre metadata, and lyrics. Genre metadata and lyrics are requested separately and only when selected.
+Connects supported Kugou playlist links and imports one or more JSON playlist files. Imported playlists are added to a comparison queue, where tracks can be inspected, overlaps and unique tracks can be identified, similarity can be measured, and results can be exported as TXT or JSON.
 
 ### Music Style Analysis
 
-Analyzes genre and style metadata supplied with imported tracks. It presents genre distribution, artist relationships, playlist genre overlap, and the source and classification of style evidence.
-
-### Library
-
-Stores playlists locally in the browser, provides access to saved playlist contents, and supports playlist export and removal.
-
-### Settings
-
-Controls workspace appearance, compact layout, and local library preferences.
-
-## Independent Feature Modules
+Explores genre and style metadata across playlists currently available in the analyzer or saved locally. It presents genre distribution, artist relationships, and the source and classification of style evidence.
 
 ### Lyrics
 
-Provides LRC parsing, timestamp adjustment, preview, and export independently of the main playlist analysis workflow.
+Parses LRC files, adjusts timestamps, previews synchronized lines, and exports corrected LRC content.
+
+## Supporting Features
+
+### Saved Playlists
+
+Keeps selected playlists in browser storage for later use. Playlist analysis and music style analysis do not require saving playlists first.
+
+### Settings
+
+Controls appearance, compact layout, and local storage preferences.

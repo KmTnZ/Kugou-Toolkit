@@ -20,6 +20,26 @@ const libraryStorage = {
 };
 const library = createLibraryStore(libraryStorage);
 const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, lrc: null };
+const HISTORY_MARKER = "__kugouToolkit";
+let restoringHistory = false;
+function writeHistory(layer = "page") {
+  if (restoringHistory) return;
+  const snapshot = { page: state.page, layer };
+  history.pushState({ ...(history.state || {}), [HISTORY_MARKER]: snapshot }, "", location.href);
+}
+function restoreHistory(event) {
+  const snapshot = event.state?.[HISTORY_MARKER];
+  restoringHistory = true;
+  if (snapshot?.layer === "track-dialog") dialog.close("history");
+  if (snapshot?.layer !== "track-dialog" && !dialog.isOpen()) {
+    document.querySelectorAll(".track-list-panel").forEach((panel) => panel.remove());
+  }
+  state.page = snapshot?.page || "overview";
+  render();
+  restoringHistory = false;
+}
+window.addEventListener("popstate", restoreHistory);
+history.replaceState({ ...(history.state || {}), [HISTORY_MARKER]: { page: state.page, layer: "page" } }, "", location.href);
 const app = document.querySelector("#app");
 const dialog = createTrackDetailDialog({
   loadGenres: async (track) => {
@@ -54,7 +74,12 @@ function download(filename, content, type) {
   link.click();
   URL.revokeObjectURL(url);
 }
-function go(page) { state.page = page; render(); }
+function go(page) {
+  if (!page || page === state.page) return;
+  writeHistory("page");
+  state.page = page;
+  render();
+}
 function nav() {
   return APPLICATION_NAVIGATION.map((item) => {
     const glyph = { overview:"⌂", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙", lyrics:"♫" }[item.id];
@@ -153,9 +178,13 @@ function render() {
 }
 function showTracks(playlist, slot) {
   if (!slot) return;
+  writeHistory("track-list");
   slot.innerHTML = '<section class="panel track-list-panel"><div class="panel-heading"><div><p class="eyebrow">PLAYLIST CONTENTS</p><h3>' + esc(playlist.name) + '</h3><p>' + playlist.trackCount + ' tracks · Select a track to view its details</p></div><button class="icon-button" id="close-track-list" aria-label="Close track list">×</button></div><div id="track-list-rows" class="track-list-rows"></div><div class="track-list-actions"><button class="button button-primary" id="save-playlist">Save to Library</button><button class="button button-quiet" id="export-playlist">Export JSON</button></div></section>';
   renderTrackList(slot.querySelector("#track-list-rows"), playlist, (track, trigger) => dialog.open(track, trigger));
-  slot.querySelector("#close-track-list").addEventListener("click", () => slot.replaceChildren());
+  slot.querySelector("#close-track-list").addEventListener("click", () => {
+    slot.replaceChildren();
+    if (!restoringHistory && history.state?.[HISTORY_MARKER]?.layer === "track-list") history.back();
+  });
   slot.querySelector("#save-playlist").addEventListener("click", () => {
     const result = library.add(playlist);
     notify(result.duplicate ? "This playlist is already in your Library." : "Playlist saved to Library.", result.duplicate ? "info" : "success");

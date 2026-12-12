@@ -71,10 +71,21 @@ async function fetchKugouResponse(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
+    const requestInit: RequestInit = {
       ...init,
       signal: controller.signal,
-    });
+    };
+    // Browser builds cannot set browser-controlled headers. Strip the upstream
+    // mobile-app headers before direct public GET requests; server runtimes keep them.
+    if (typeof document !== 'undefined') {
+      const headers = new Headers(requestInit.headers || {});
+      for (const name of [
+        'User-Agent', 'Referer', 'x-router', 'dfid', 'clienttime', 'mid',
+        'kg-rc', 'kg-thash', 'kg-rec', 'kg-rf',
+      ]) headers.delete(name);
+      requestInit.headers = headers;
+    }
+    return await fetch(url, requestInit);
   } catch (err: unknown) {
     if (err instanceof ProviderError) throw err;
     if (err instanceof Error && err.name === 'AbortError') {
@@ -286,11 +297,11 @@ export async function fetchKugouUserProfile(
  * Fetches an official curated/special playlist by specialid.
  */
 async function fetchSpecialPlaylist(specialId: string, originalUrl?: string): Promise<Playlist> {
-  const infoUrl = `http://mobilecdn.kugou.com/api/v3/special/info?specialid=${specialId}`;
+  const infoUrl = `https://mobilecdn.kugou.com/api/v3/special/info?specialid=${specialId}`;
 
   let listInfo: KugouRawListInfo = { specialname: '酷狗专题歌单' };
   try {
-    const infoRes = await fetch(infoUrl, { headers: { 'User-Agent': MOBILE_UA } });
+    const infoRes = await fetchKugouResponse(infoUrl, {}, 'Kugou special playlist info', 5000);
     if (infoRes.ok) {
       const infoJson = (await infoRes.json()) as { data?: KugouRawListInfo };
       if (infoJson.data) listInfo = infoJson.data;
@@ -812,20 +823,20 @@ export async function fetchKugouCollectionPlaylist(target: KugouTarget): Promise
     queryParams.signature = md5(KUGOU_SONGINFO_KEY + pairs + KUGOU_SONGINFO_KEY);
 
     const url = `https://mobiles.kugou.com/v5/special/info_v2?${new URLSearchParams(queryParams).toString()}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': MOBILE_UA,
-        Referer: 'https://activity.kugou.com/',
-        clienttime: String(nowMs),
-        dfid: '-',
-        mid: String(nowMs),
+    const res = await fetchKugouResponse(
+      url,
+      {
+        headers: {
+          'User-Agent': MOBILE_UA,
+          Referer: 'https://activity.kugou.com/',
+          clienttime: String(nowMs),
+          dfid: '-',
+          mid: String(nowMs),
+        },
       },
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
+      'Kugou collection metadata',
+      5000,
+    );
 
     if (res.ok) {
       const json = (await res.json()) as Record<string, any>;

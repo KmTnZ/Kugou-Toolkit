@@ -1,5 +1,3 @@
-import "./app.css";
-import "./ui/track-detail-dialog.css";
 import { APPLICATION_NAVIGATION } from "./core/navigation.js";
 import { createLibraryStore } from "./core/library-store.js";
 import { createSettingsStore } from "./core/settings-store.js";

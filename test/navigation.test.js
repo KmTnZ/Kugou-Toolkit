@@ -4,8 +4,13 @@ import { APPLICATION_NAVIGATION, FEATURE_MODULES, getNavigationItem } from "../s
 
 test("defines the five primary application navigation sections", () => {
   assert.deepEqual(APPLICATION_NAVIGATION.map((item) => item.id), [
-    "overview", "playlist-analyzer", "music-style-analysis", "library", "settings"
+    "overview", "playlist-analyzer", "analysis", "library", "settings"
   ]);
+});
+
+test("labels import and analysis destinations clearly", () => {
+  assert.equal(getNavigationItem("playlist-analyzer").label, "Music Import");
+  assert.equal(getNavigationItem("analysis").label, "Analysis");
 });
 
 test("does not expose a standalone Lyrics editor", () => {

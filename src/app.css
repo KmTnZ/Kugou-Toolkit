@@ -101,3 +101,50 @@
   .set-matrix th,.set-matrix td{padding:9px 8px}
   .set-matrix th:first-child,.set-matrix td:first-child{min-width:95px}
 }
+
+
+/* Import progress and animated loading indicator */
+.button[data-loading="true"]::after,
+.import-status-item[data-status="loading"] strong::after {
+  display: inline-block;
+  width: 1.35em;
+  text-align: left;
+  content: "...";
+  animation: loading-dots 1.2s steps(1, end) infinite;
+}
+@keyframes loading-dots {
+  0%, 32% { content: "..."; }
+  33%, 65% { content: ".."; }
+  66%, 100% { content: "."; }
+}
+.import-status-list {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 16px;
+}
+.import-status-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  font-size: 10px;
+}
+.import-status-item span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.import-status-item strong {
+  flex: 0 0 auto;
+  max-width: 52%;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 600;
+}
+.import-status-item[data-status="success"] strong { color: var(--success, #36a879); }
+.import-status-item[data-status="error"] strong { color: var(--danger); }
+.import-status-item[data-status="duplicate"] strong { color: var(--muted); }

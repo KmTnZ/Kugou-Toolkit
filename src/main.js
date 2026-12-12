@@ -158,7 +158,7 @@ function showTracks(playlist, slot) {
   slot.querySelector("#export-playlist").addEventListener("click", () => download(createExportFilename(playlist.name,"json"),exportPlaylist(playlist,"json"),"application/json"));
 }
 async function importKugouUrls(raw) {
-  const urls = [...new Set(String(raw || "").split(/[\\n\\r\\t ]+/).map((value) => value.trim()).filter(Boolean))];
+  const urls = [...new Set(String(raw || "").split(/[\n\r\t ]+/).map((value) => value.trim()).filter(Boolean))];
   if (!urls.length) return;
   for (const url of urls) {
     try {
@@ -184,7 +184,7 @@ function bindEvents() {
   });
   urlInput?.addEventListener("paste", () => setTimeout(() => {
     const value = urlInput.value;
-    if (/[\\n\\r]/.test(value)) importKugouUrls(value);
+    if (/[\n\r]/.test(value)) importKugouUrls(value);
   }, 0));
   document.querySelector("#playlist-files")?.addEventListener("change", async (event) => {
     for (const file of [...event.target.files]) {

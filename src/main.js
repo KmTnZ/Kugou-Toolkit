@@ -221,16 +221,56 @@ function analysisMarkup(result) {
     '<div class="result-stats"><div><strong>' + result.totalUniqueTrackCount + '</strong><span>Unique tracks</span></div><div><strong>' + result.duplicateEntryCount + '</strong><span>Repeated entries</span></div><div><strong>' + result.pairwise.length + '</strong><span>Comparisons</span></div></div>' +
     venn + '<div class="table-wrap"><table><thead><tr><th>Playlist pair</th><th>Shared tracks</th><th>Similarity</th><th>Shared artists</th></tr></thead><tbody>' + pairs + '</tbody></table></div><h4 class="subheading">Track membership</h4><div class="membership-list">' + groups + '</div></section>';
 }
+function trackContributors(track) {
+  return [...new Set([...(track.artists || []), ...(track.producers || [])].map((name) => String(name).trim()).filter(Boolean))];
+}
+function artistTrackCollection(playlistItems) {
+  const map = new Map();
+  playlistItems.forEach((playlist) => playlist.tracks.forEach((track) => {
+    trackContributors(track).forEach((name) => {
+      const key = name.toLocaleLowerCase("en");
+      if (!map.has(key)) map.set(key, { name, tracks: [], keys: new Set() });
+      const item = map.get(key);
+      const identity = track.identifiers?.[0]?.id || track.title + "::" + (track.artists || []).join("|");
+      if (!item.keys.has(identity)) { item.keys.add(identity); item.tracks.push(track); }
+    });
+  }));
+  return [...map.values()];
+}
+function collaborationGraph(playlistItems) {
+  const contributors = artistTrackCollection(playlistItems).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,32);
+  const nodes = contributors.map((item,index) => {
+    const angle = index * 2.399963229728653;
+    const radius = 42 + 5.1 * Math.sqrt(index);
+    return { ...item, x: 260 + Math.cos(angle)*radius*2.0, y: 180 + Math.sin(angle)*radius*1.15 };
+  });
+  const edges = [];
+  for(let i=0;i<nodes.length;i++) for(let j=i+1;j<nodes.length;j++) {
+    const right = new Set(nodes[j].tracks.map((track)=>track.identifiers?.[0]?.id || track.title+"::"+(track.artists||[]).join("|")));
+    const shared = nodes[i].tracks.filter((track)=>right.has(track.identifiers?.[0]?.id || track.title+"::"+(track.artists||[]).join("|"))).length;
+    if(shared) edges.push({a:i,b:j,shared});
+  }
+  const paths = edges.map((edge,index) => {
+    const a=nodes[edge.a],b=nodes[edge.b],dx=b.x-a.x,dy=b.y-a.y;
+    const distance=Math.max(1,Math.hypot(dx,dy)),bend=((index%5)-2)*Math.min(13,distance*.035);
+    const cx=(a.x+b.x)/2-dy/distance*bend,cy=(a.y+b.y)/2+dx/distance*bend;
+    return '<path class="collab-edge" d="M '+a.x.toFixed(1)+' '+a.y.toFixed(1)+' Q '+cx.toFixed(1)+' '+cy.toFixed(1)+' '+b.x.toFixed(1)+' '+b.y.toFixed(1)+'" opacity="'+Math.min(.72,.22+edge.shared*.12).toFixed(2)+'"><title>'+esc(a.name)+' × '+esc(b.name)+': '+edge.shared+' shared track(s)</title></path>';
+  }).join("");
+  const circles=nodes.map((node,index)=>'<g class="collab-node" data-collab-artist="'+index+'" tabindex="0" role="button" aria-label="Show tracks by '+esc(node.name)+'"><circle cx="'+node.x.toFixed(1)+'" cy="'+node.y.toFixed(1)+'" r="'+Math.min(11,5+Math.sqrt(node.tracks.length))+'"/><text x="'+(node.x+12).toFixed(1)+'" y="'+(node.y+4).toFixed(1)+'">'+esc(node.name)+'</text></g>').join("");
+  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Connections represent tracks credited to multiple artists or producers. Select a node to inspect their tracks.</p></div></div><div class="collab-graph-wrap"><svg class="collab-graph" viewBox="0 0 520 360" role="img" aria-label="Network of credited artists and producers">'+paths+circles+'</svg></div><p class="collab-legend">Top '+nodes.length+' credited creators · '+edges.length+' collaboration links</p></section>';
+}
 function stylesPage() {
-  const saved = playlists();
-  if (!saved.length) return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your playlists.</h2><p>Import a playlist in Playlist Analyzer to begin.</p></div><button class="button button-primary" data-page="playlist-analyzer">Add playlists</button></section>' + empty("No playlist data yet","Connect a Kugou playlist or import JSON in Playlist Analyzer.");
+  const saved = library.list().map((record)=>record.playlist);
+  if (!saved.length) return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Save playlists to Library to analyze their style and creator relationships.</p></div><button class="button button-primary" data-page="playlist-analyzer">Add playlists</button></section>' + empty("No playlists in Library","Save playlists from Playlist Analyzer to begin.");
   const result = analyzeMusicStyles(saved);
   const genres = result.genreDistribution.map((genre) => '<div class="genre-row"><div class="genre-row-top"><strong>' + esc(genre.label) + '</strong><span>' + genre.trackCount + ' tracks · ' + (genre.share * 100).toFixed(1) + '%</span></div><div class="bar-track"><span style="width:' + Math.min(100, genre.share * 100) + '%"></span></div><small>' + esc(genre.classification) + ' · ' + esc(genre.sources.join(", ")) + '</small></div>').join("");
-  const artists = result.artistAnalysis.slice(0,24).map((artist) => '<div class="artist-chip"><strong>' + esc(artist.artist) + '</strong><span>' + artist.trackCount + ' tracks</span></div>').join("");
-  return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata and attributed evidence. Unknown styles remain unclassified rather than guessed.</p></div><button class="button button-primary" data-page="playlist-analyzer">Add playlists</button></section>' +
+  const creators=artistTrackCollection(saved);
+  const artists = creators.slice().sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40).map((creator,index) => '<button class="artist-chip" type="button" data-creator-index="'+index+'"><strong>' + esc(creator.name) + '</strong><span>' + creator.tracks.length + ' tracks</span></button>').join("");
+  const graph=collaborationGraph(saved);
+  return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata and attributed evidence. Unknown styles remain unclassified rather than guessed.</p></div><button class="button button-primary" data-page="library">Open Library</button></section>' +
     '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Tracks analyzed</span><strong>' + result.totalTracks + '</strong></article><article class="stat-card"><span class="stat-label">Classified tracks</span><strong>' + result.classifiedTrackCount + '</strong></article><article class="stat-card"><span class="stat-label">Distinct styles</span><strong>' + result.listeningProfile.distinctGenreCount + '</strong></article></section>' +
-    '<section class="panel"><div class="panel-heading"><div><h3>Genre distribution</h3><p>Based on imported tags and sourced style evidence</p></div></div>' + (genres || empty("No genre metadata available","Import playlists that contain genre tags or style evidence.")) + '</section>' +
-    '<section class="panel"><div class="panel-heading"><div><h3>Artist overview</h3><p>Artists represented in your saved playlists</p></div></div><div class="artist-grid">' + artists + '</div></section>';
+    '<section class="panel"><div class="panel-heading"><div><h3>Genre distribution</h3><p>Based on imported tags and sourced style evidence</p></div></div>' + (genres || empty("No genre metadata available","Imported tracks do not currently contain genre tags or sourced style evidence.")) + '</section>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Artist &amp; producer overview</h3><p>Tap a credited creator to inspect their tracks</p></div></div><div class="artist-grid">' + artists + '</div><div id="creator-track-slot"></div></section>' + graph;
 }
 function libraryPage() {
   const records = library.list();
@@ -346,6 +386,25 @@ function bindEvents() {
     const selected=playlists().filter((item,index)=>state.selectedIds.includes(item.sourceId || "index-"+index));
     try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }
   });
+  document.querySelectorAll("[data-creator-index]").forEach((button)=>button.addEventListener("click",()=>{
+    const saved=library.list().map((record)=>record.playlist);
+    const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[Number(button.dataset.creatorIndex)];
+    const slot=document.querySelector("#creator-track-slot");
+    if(!creator||!slot)return;
+    slot.innerHTML='<div class="creator-detail"><div class="panel-heading"><div><h3>'+esc(creator.name)+'</h3><p>'+creator.tracks.length+' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
+    renderTrackList(slot.querySelector("#creator-track-list"),{name:creator.name,provider:"library",sourceId:"creator-"+button.dataset.creatorIndex,tracks:creator.tracks},(track,trigger)=>dialog.open(track,trigger));
+    slot.querySelector("#close-creator-detail").addEventListener("click",()=>slot.replaceChildren());
+  }));
+  document.querySelectorAll("[data-collab-artist]").forEach((node)=>node.addEventListener("click",()=>{
+    const index=Number(node.dataset.collabArtist), saved=library.list().map((record)=>record.playlist);
+    const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,32)[index];
+    if(!creator)return;
+    const slot=document.querySelector("#creator-track-slot");
+    if(!slot){notify(creator.name+": "+creator.tracks.length+" tracks");return;}
+    slot.innerHTML='<div class="creator-detail"><div class="panel-heading"><div><h3>'+esc(creator.name)+'</h3><p>'+creator.tracks.length+' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
+    renderTrackList(slot.querySelector("#creator-track-list"),{name:creator.name,provider:"library",sourceId:"creator-network-"+index,tracks:creator.tracks},(track,trigger)=>dialog.open(track,trigger));
+    slot.querySelector("#close-creator-detail").addEventListener("click",()=>slot.replaceChildren());
+  }));
   document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
   document.querySelectorAll("[data-membership-index]").forEach((button) => {
     button.addEventListener("click", () => {

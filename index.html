@@ -13,10 +13,10 @@
 <body>
 <div id="app"><div class="boot-screen">Kugou Toolkit</div></div>
 <script type="module">
-  import("./src/main.js").catch((error) => {
+  import("./assets/app.bundle.js").catch((error) => {
     const app = document.querySelector("#app");
     const message = error instanceof Error ? error.message : String(error);
-    app.innerHTML = '<main style="max-width:720px;margin:12vh auto;padding:24px;font:14px/1.6 system-ui;color:#f2f1f8;background:#1a1d27;border:1px solid #8b5360;border-radius:16px"><h1 style="margin-top:0">Kugou Toolkit could not start</h1><p>The application entry point or one of its modules failed to load.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:#ffb3b8"></pre><p>Refresh the page after the issue has been fixed.</p></main>';
+    app.innerHTML = '<main style="max-width:720px;margin:12vh auto;padding:24px;font:14px/1.6 system-ui;color:#f2f1f8;background:#1a1d27;border:1px solid #8b5360;border-radius:16px"><h1 style="margin-top:0">Kugou Toolkit could not start</h1><p>The application bundle failed to load.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:#ffb3b8"></pre><p>Reload the page after checking your connection.</p></main>';
     app.querySelector("pre").textContent = message;
     console.error("Kugou Toolkit startup failed:", error);
   });

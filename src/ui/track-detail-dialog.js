@@ -19,6 +19,8 @@ export function createTrackDetailDialog(options = {}) {
   let activeTrack = null;
   let requestToken = 0;
   let previousFocus = null;
+  const onOpen = options.onOpen ?? (() => {});
+  const onClose = options.onClose ?? (() => {});
 
   const overlay = document.createElement("div");
   overlay.className = "track-dialog-overlay";
@@ -253,5 +255,5 @@ export function createTrackDetailDialog(options = {}) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   });
-  return Object.freeze({ open, close, destroy() { close(); overlay.remove(); } });
+  return Object.freeze({ open, close, isOpen() { return !overlay.hidden; }, destroy() { close(); overlay.remove(); } });
 }

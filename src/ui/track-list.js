@@ -14,13 +14,43 @@ export function renderTrackList(container, input, onTrackSelect) {
     row.type = "button";
     row.className = "track-row";
     row.setAttribute("aria-label", "Open details for " + track.title);
-    row.innerHTML = `
-      <span class="track-index">${String(index + 1).padStart(2, "0")}</span>
-      <span class="track-row-cover">${track.coverUrl ? `<img src="${track.coverUrl}" alt="" loading="lazy">` : '<span class="cover-placeholder">♪</span>'}</span>
-      <span class="track-row-main"><strong></strong><small></small></span>
-      <span class="track-row-duration">${formatDuration(track.durationMs)}</span><span class="track-row-open" aria-hidden="true">›</span>`;
-    row.querySelector("strong").textContent = track.title;
-    row.querySelector("small").textContent = track.artists.join(", ") || "Unknown artist";
+
+    const number = document.createElement("span");
+    number.className = "track-index";
+    number.textContent = String(index + 1).padStart(2, "0");
+
+    const artwork = document.createElement("span");
+    artwork.className = "track-row-cover";
+    if (track.coverUrl) {
+      const image = document.createElement("img");
+      image.src = track.coverUrl;
+      image.alt = "";
+      image.loading = "lazy";
+      artwork.append(image);
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = "cover-placeholder";
+      placeholder.textContent = "♪";
+      artwork.append(placeholder);
+    }
+
+    const main = document.createElement("span");
+    main.className = "track-row-main";
+    const title = document.createElement("strong");
+    title.textContent = track.title;
+    const artist = document.createElement("small");
+    artist.textContent = track.artists.join(", ") || "Unknown artist";
+    main.append(title, artist);
+
+    const duration = document.createElement("span");
+    duration.className = "track-row-duration";
+    duration.textContent = formatDuration(track.durationMs);
+    const open = document.createElement("span");
+    open.className = "track-row-open";
+    open.setAttribute("aria-hidden", "true");
+    open.textContent = "›";
+
+    row.append(number, artwork, main, duration, open);
     row.addEventListener("click", () => onTrackSelect(track, row));
     container.append(row);
   });

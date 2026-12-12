@@ -125,16 +125,72 @@ function analyzer() {
     '<div class="panel-actions"><span class="selection-hint">Select at least two playlists to compare.</span><button class="button button-primary" id="run-analysis" ' + (state.selectedIds.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
     '<div id="playlist-detail-slot"></div><div id="analysis-result-slot">' + (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : "") + '</div>';
 }
+function vennMarkup(result) {
+  const names = result.playlists.map((item) => item.name);
+  const ids = result.playlists.map((item) => item.id);
+  const counts = new Map();
+  for (const group of result.vennGroups) {
+    const key = group.playlistIds.slice().sort().join("|");
+    counts.set(key, group.trackCount);
+  }
+  const countFor = (members) => counts.get(members.slice().sort().join("|")) || 0;
+  const total = result.totalUniqueTrackCount;
+  const label = (value) => esc(value);
+  const region = (members, x, y, color = "currentColor") =>
+    '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="venn-count" fill="' + color + '">' + countFor(members) + '</text>';
+
+  if (ids.length === 2) {
+    const [a, b] = ids;
+    const aOnly = countFor([a]), bOnly = countFor([b]), shared = countFor([a,b]);
+    const aInsideB = aOnly === 0 && shared > 0;
+    const bInsideA = bOnly === 0 && shared > 0;
+    let graphic = "";
+    if (aInsideB || bInsideA) {
+      const outer = aInsideB ? b : a;
+      const inner = aInsideB ? a : b;
+      const outerName = aInsideB ? names[1] : names[0];
+      const innerName = aInsideB ? names[0] : names[1];
+      graphic = '<svg viewBox="0 0 520 260" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-b" cx="260" cy="130" r="105"/><circle class="venn-circle venn-a" cx="260" cy="130" r="57"/><text class="venn-set-label" x="260" y="42" text-anchor="middle">' + label(outerName) + '</text><text class="venn-set-label" x="260" y="126" text-anchor="middle">' + label(innerName) + '</text>' + region([inner],260,151) + region([outer],260,225) + '</svg>';
+    } else {
+      graphic = '<svg viewBox="0 0 520 250" role="img" aria-label="Two-set Venn diagram"><circle class="venn-circle venn-a" cx="190" cy="122" r="88"/><circle class="venn-circle venn-b" cx="330" cy="122" r="88"/><text class="venn-set-label" x="145" y="24" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="375" y="24" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],150,127) + region([a,b],260,127) + region([b],370,127) + '</svg>';
+    }
+    return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Exact track membership across both playlists</p></div></div><div class="venn-visual">' + graphic + '</div><div class="venn-legend"><span><i class="venn-dot venn-left"></i>' + label(names[0]) + '</span><span><i class="venn-dot venn-right"></i>' + label(names[1]) + '</span></div></section>';
+  }
+
+  if (ids.length === 3) {
+    const [a,b,c] = ids;
+    const pairCounts = [[a,b],[a,c],[b,c]].map(countFor);
+    const hasAllPairOverlaps = pairCounts.every((n) => n > 0);
+    const hasSubset = ids.some((id, index) => {
+      const others = ids.filter((_, i) => i !== index);
+      const only = countFor([id]);
+      return only === 0 && countFor([id, ...others]) > 0;
+    });
+    if (hasAllPairOverlaps && !hasSubset) {
+      const graphic = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
+      return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>All seven membership regions are shown</p></div></div><div class="venn-visual">' + graphic + '</div></section>';
+    }
+  }
+
+  // For four or more sets, or non-Venn relationships (disjoint/subset mixes),
+  // an UpSet-style matrix is more truthful and remains readable on phones.
+  const groups = [...result.vennGroups].sort((x,y) => y.trackCount - x.trackCount);
+  const head = ids.map((id,i) => '<th title="' + label(names[i]) + '">' + label(names[i]) + '</th>').join("");
+  const rows = groups.map((group) => {
+    const active = new Set(group.playlistIds);
+    const dots = ids.map((id) => '<td><span class="set-dot ' + (active.has(id) ? "is-active" : "") + '"></span></td>').join("");
+    const members = group.playlistIds.map((id) => label(names[ids.indexOf(id)] || id)).join(" ∩ ");
+    return '<tr><td class="set-intersection-name">' + (members || "—") + '</td>' + dots + '<td class="set-count">' + group.trackCount + '</td></tr>';
+  }).join("");
+  return '<section class="venn-section"><div class="section-heading"><div><h4>Set intersections</h4><p>Membership matrix · ' + ids.length + ' playlists · ' + total + ' unique tracks</p></div></div><div class="set-matrix-wrap"><table class="set-matrix"><thead><tr><th>Intersection</th>' + head + '<th>Tracks</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+}
 function analysisMarkup(result) {
   const pairs = result.pairwise.map((pair) => {
     const left = result.playlists.find((item) => item.id === pair.leftPlaylistId)?.name || pair.leftPlaylistId;
     const right = result.playlists.find((item) => item.id === pair.rightPlaylistId)?.name || pair.rightPlaylistId;
     return '<tr><td>' + esc(left) + ' / ' + esc(right) + '</td><td>' + pair.sharedTrackCount + '</td><td>' + (pair.trackSimilarity * 100).toFixed(1) + '%</td><td>' + pair.sharedArtistCount + '</td></tr>';
   }).join("");
-  const firstPair = result.pairwise[0];
-  const leftName = result.playlists[0]?.name || "Playlist A";
-  const rightName = result.playlists[1]?.name || "Playlist B";
-  const venn = firstPair ? '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Track intersection for the first selected pair</p></div></div><div class="venn-visual"><svg viewBox="0 0 520 220" role="img" aria-label="Playlist overlap"><circle cx="205" cy="105" r="82" fill="#8e7cff" fill-opacity=".38" stroke="#a99aff" stroke-width="2"/><circle cx="315" cy="105" r="82" fill="#ffae69" fill-opacity=".34" stroke="#ffbd83" stroke-width="2"/><text x="166" y="110" text-anchor="middle">' + firstPair.leftOnlyTrackCount + '</text><text x="260" y="110" text-anchor="middle">' + firstPair.sharedTrackCount + '</text><text x="354" y="110" text-anchor="middle">' + firstPair.rightOnlyTrackCount + '</text></svg></div><div class="venn-legend"><span><i class="venn-dot venn-left"></i>' + esc(leftName) + '</span><span><i class="venn-dot venn-right"></i>' + esc(rightName) + '</span></div>' + (result.playlists.length > 2 ? '<p class="venn-note">The diagram shows the first pair. The comparison table includes every selected pair.</p>' : '') + '</section>' : '';
+  const venn = vennMarkup(result);
   const groups = result.vennGroups.map((group) => '<div class="membership-row"><span>' + group.trackCount + ' track(s)</span><small>' + group.playlistIds.map((id) => esc(result.playlists.find((item) => item.id === id)?.name || id)).join(" · ") + '</small></div>').join("");
   return '<section class="panel result-panel"><div class="panel-heading"><div><p class="eyebrow">ANALYSIS RESULT</p><h3>Playlist comparison</h3></div><div class="export-actions"><button class="button button-quiet" id="export-analysis-txt">Export TXT</button><button class="button button-quiet" id="export-analysis-json">Export JSON</button></div></div>' +
     '<div class="result-stats"><div><strong>' + result.totalUniqueTrackCount + '</strong><span>Unique tracks</span></div><div><strong>' + result.duplicateEntryCount + '</strong><span>Repeated entries</span></div><div><strong>' + result.pairwise.length + '</strong><span>Comparisons</span></div></div>' +

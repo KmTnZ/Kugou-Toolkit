@@ -51,7 +51,7 @@ export function normalizePlaylist(input) {
   const tracks = input.tracks.map((track) => normalizeTrack(track));
 
   const coverUrl = optionalText(input.coverUrl, "coverUrl");
-  if (coverUrl && !/^https?:\\/\\//i.test(coverUrl)) {
+  if (coverUrl && !/^https?:[/][/]/i.test(coverUrl)) {
     throw new TypeError('Playlist "coverUrl" must be an HTTP or HTTPS URL.');
   }
   const tagsInput = input.tags ?? [];

@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { normalizeTrack } from "../src/domain/track.js";
+import { normalizePlaylist } from "../src/domain/playlist.js";
+
+test("normalizes a track and keeps provider identifiers", () => {
+  const track = normalizeTrack({
+    title: "  Example Track ",
+    artists: [" Artist One ", "Artist Two"],
+    album: " Example Album ",
+    durationMs: 183000,
+    isrc: "US-ABC-26-00001",
+    identifiers: [{ provider: "kugou", id: "kg-123" }]
+  });
+
+  assert.deepEqual(track, {
+    title: "Example Track",
+    artists: ["Artist One", "Artist Two"],
+    album: "Example Album",
+    durationMs: 183000,
+    isrc: "US-ABC-26-00001",
+    identifiers: [{ provider: "kugou", id: "kg-123" }]
+  });
+  assert.ok(Object.isFrozen(track));
+  assert.ok(Object.isFrozen(track.artists));
+  assert.ok(Object.isFrozen(track.identifiers));
+});
+
+test("accepts a single artist and optional metadata", () => {
+  const track = normalizeTrack({ title: "Ambient Piece", artists: "Composer" });
+
+  assert.deepEqual(track.artists, ["Composer"]);
+  assert.equal(track.album, null);
+  assert.equal(track.durationMs, null);
+  assert.equal(track.isrc, null);
+});
+
+test("rejects malformed track data", () => {
+  assert.throws(() => normalizeTrack(null), /plain object/);
+  assert.throws(() => normalizeTrack({ title: " ", artists: [] }), /title/);
+  assert.throws(
+    () => normalizeTrack({ title: "Track", artists: [""] }),
+    /artist/
+  );
+  assert.throws(
+    () => normalizeTrack({ title: "Track", durationMs: -1 }),
+    /durationMs/
+  );
+  assert.throws(
+    () => normalizeTrack({
+      title: "Track",
+      identifiers: [{ provider: "kugou" }]
+    }),
+    /identifier.id/
+  );
+});
+
+test("normalizes playlists while preserving order and duplicate tracks", () => {
+  const playlist = normalizePlaylist({
+    name: "  My Playlist ",
+    description: "  A test playlist. ",
+    provider: "kugou",
+    sourceId: "playlist-001",
+    tracks: [
+      { title: "Track A", artists: ["Artist A"] },
+      { title: "Track B", artists: ["Artist B"] },
+      { title: "Track A", artists: ["Artist A"] }
+    ]
+  });
+
+  assert.equal(playlist.name, "My Playlist");
+  assert.equal(playlist.description, "A test playlist.");
+  assert.equal(playlist.provider, "kugou");
+  assert.equal(playlist.sourceId, "playlist-001");
+  assert.equal(playlist.trackCount, 3);
+  assert.deepEqual(
+    playlist.tracks.map((track) => track.title),
+    ["Track A", "Track B", "Track A"]
+  );
+  assert.ok(Object.isFrozen(playlist));
+  assert.ok(Object.isFrozen(playlist.tracks));
+});
+
+test("rejects malformed playlists and nested tracks", () => {
+  assert.throws(() => normalizePlaylist(null), /plain object/);
+  assert.throws(
+    () => normalizePlaylist({ name: "Playlist", tracks: "not-an-array" }),
+    /tracks/
+  );
+  assert.throws(
+    () => normalizePlaylist({ name: "Playlist", tracks: [{ title: "" }] }),
+    /Track "title"/
+  );
+});

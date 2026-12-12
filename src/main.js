@@ -151,6 +151,8 @@ function vennMarkup(result) {
       const outerName = aInsideB ? names[1] : names[0];
       const innerName = aInsideB ? names[0] : names[1];
       graphic = '<svg viewBox="0 0 520 260" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-b" cx="260" cy="130" r="105"/><circle class="venn-circle venn-a" cx="260" cy="130" r="57"/><text class="venn-set-label" x="260" y="42" text-anchor="middle">' + label(outerName) + '</text><text class="venn-set-label" x="260" y="126" text-anchor="middle">' + label(innerName) + '</text>' + region([inner],260,151) + region([outer],260,225) + '</svg>';
+    } else if (shared === 0) {
+      graphic = '<svg viewBox="0 0 520 250" role="img" aria-label="Disjoint sets"><circle class="venn-circle venn-a" cx="145" cy="130" r="78"/><circle class="venn-circle venn-b" cx="375" cy="130" r="78"/><text class="venn-set-label" x="145" y="30" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="375" y="30" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],145,135) + region([b],375,135) + '</svg>';
     } else {
       graphic = '<svg viewBox="0 0 520 250" role="img" aria-label="Two-set Venn diagram"><circle class="venn-circle venn-a" cx="190" cy="122" r="88"/><circle class="venn-circle venn-b" cx="330" cy="122" r="88"/><text class="venn-set-label" x="145" y="24" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="375" y="24" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],150,127) + region([a,b],260,127) + region([b],370,127) + '</svg>';
     }

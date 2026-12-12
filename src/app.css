@@ -19,8 +19,8 @@
 .import-panel{margin:20px 0 24px}
 .import-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--surface-raised);color:var(--accent);font-size:20px}
 .url-import-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.url-import-row input{min-width:0;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-raised);color:var(--text);font:inherit;font-size:12px}
-.url-import-row input::placeholder{color:var(--muted)}
+.url-import-row input,.url-import-row textarea{min-width:0;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-raised);color:var(--text);font:inherit;font-size:12px;line-height:1.5;resize:vertical}
+.url-import-row input::placeholder,.url-import-row textarea::placeholder{color:var(--muted)}
 .import-hint{margin:9px 0 16px;color:var(--muted);font-size:10px;line-height:1.5}
 .file-import-row{display:flex;align-items:center;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
 .file-import-row>span{color:var(--muted);font-size:10px;white-space:nowrap}

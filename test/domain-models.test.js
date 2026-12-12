@@ -24,6 +24,8 @@ test("normalizes a track and keeps provider identifiers and style metadata", () 
     album: "Example Album",
     durationMs: 183000,
     isrc: "US-ABC-26-00001",
+    producers: [],
+    coverUrl: null,
     identifiers: [{ provider: "kugou", id: "kg-123" }],
     genres: ["Electronic"],
     styleEvidence: [{ label: "Dubstep", source: "MusicBrainz", classification: "supported", confidence: 0.9, parentGenre: null }]

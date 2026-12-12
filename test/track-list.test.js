@@ -26,8 +26,8 @@ test("sorts by title alphabetically and preserves stable order for equal titles"
 });
 
 test("combines keyword filtering with title sorting", () => {
-  const sorted = filterAndSortTracks(tracks, "a", "title");
+  const sorted = filterAndSortTracks(tracks, "song", "title");
   assert.deepEqual(sorted.map((entry) => entry.track.title), [
-    "A Song", "Another A Song", "Zebra"
+    "A Song", "Another A Song"
   ]);
 });

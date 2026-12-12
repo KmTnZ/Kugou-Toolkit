@@ -161,11 +161,11 @@ function vennMarkup(result) {
     const [a,b,c] = ids;
     const pairCounts = [[a,b],[a,c],[b,c]].map(countFor);
     const hasAllPairOverlaps = pairCounts.every((n) => n > 0);
-    const hasSubset = ids.some((id, index) => {
-      const others = ids.filter((_, i) => i !== index);
-      const only = countFor([id]);
-      return only === 0 && countFor([id, ...others]) > 0;
-    });
+    const hasSubset = ids.some((id) =>
+      ids.some((other) => other !== id && result.vennGroups
+        .filter((group) => group.playlistIds.includes(id) && !group.playlistIds.includes(other))
+        .reduce((sum, group) => sum + group.trackCount, 0) === 0)
+    );
     if (hasAllPairOverlaps && !hasSubset) {
       const graphic = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
       return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>All seven membership regions are shown</p></div></div><div class="venn-visual">' + graphic + '</div></section>';

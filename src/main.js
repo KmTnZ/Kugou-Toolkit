@@ -1,0 +1,198 @@
+import "./app.css";
+import "./ui/track-detail-dialog.css";
+import { APPLICATION_NAVIGATION } from "./core/navigation.js";
+import { createLibraryStore } from "./core/library-store.js";
+import { createSettingsStore } from "./core/settings-store.js";
+import { parsePlaylistJson } from "./importers/playlist-json.js";
+import { analyzePlaylists } from "./analysis/playlist-analysis.js";
+import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
+import { parseLrc, shiftLrc, stringifyLrc } from "./lyrics/lrc.js";
+import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
+import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
+import { renderTrackList } from "./ui/track-list.js";
+
+const library = createLibraryStore(window.localStorage);
+const settings = createSettingsStore(window.localStorage);
+const state = { page: "overview", imported: [], selectedIds: [], currentAnalysis: null, lrc: null };
+const app = document.querySelector("#app");
+const dialog = createTrackDetailDialog({
+  loadGenres: async (track) => {
+    const known = [...track.genres, ...track.styleEvidence.map((item) => item.label)];
+    if (known.length) return known;
+    throw new Error("No genre metadata source is connected. Import tracks with genre metadata to view tags here.");
+  },
+  loadLyrics: async () => {
+    throw new Error("No lyrics provider is connected yet. The request is kept separate so a provider can be added without loading lyrics for every track.");
+  }
+});
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
+}
+function playlists() { return state.imported.concat(library.list().map((record) => record.playlist)); }
+function notify(message, type) {
+  const toast = document.querySelector(".toast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.dataset.type = type || "info";
+  toast.classList.add("is-visible");
+  clearTimeout(notify.timer);
+  notify.timer = setTimeout(() => toast.classList.remove("is-visible"), 3000);
+}
+function download(filename, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type: type || "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+function go(page) { state.page = page; render(); }
+function nav() {
+  return APPLICATION_NAVIGATION.map((item) => {
+    const glyph = { overview:"◫", "playlist-analyzer":"≋", "music-style-analysis":"◉", library:"▤", settings:"⚙" }[item.id];
+    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button"><span class="nav-glyph">' + glyph + '</span><span>' + item.label + '</span></button>';
+  }).join("");
+}
+function empty(title, description) {
+  return '<div class="empty-state"><span class="empty-symbol">♫</span><h3>' + title + '</h3><p>' + description + '</p></div>';
+}
+function playlistCard(item, index) {
+  return '<article class="playlist-card"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="playlist-card-info"><strong>' + esc(item.name) + '</strong><span>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</span></div><span class="playlist-card-arrow">›</span></article>';
+}
+function overview() {
+  const items = playlists();
+  const tracks = items.reduce((sum, item) => sum + item.trackCount, 0);
+  return '<section class="welcome-block"><div><p class="eyebrow">YOUR MUSIC, ORGANIZED</p><h2>A clearer view of your music library.</h2><p>Bring playlists together, compare collections, and explore the metadata behind your tracks.</p></div><button class="button button-primary" data-page="playlist-analyzer">Open Playlist Analyzer ↗</button></section>' +
+    '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists in workspace</span><strong>' + items.length + '</strong><span class="stat-foot">Imported and saved</span></article><article class="stat-card"><span class="stat-label">Track entries</span><strong>' + tracks + '</strong><span class="stat-foot">Order and duplicates preserved</span></article><article class="stat-card"><span class="stat-label">Saved playlists</span><strong>' + library.list().length + '</strong><span class="stat-foot">Stored in this browser</span></article></section>' +
+    '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TOOLS</p><h2>Explore your collection</h2></div></div><div class="tool-grid">' +
+    tool("≋","purple","Playlist Analyzer","Compare playlists, find overlaps, and export results.","playlist-analyzer") +
+    tool("◉","orange","Music Style Analysis","Explore genre distribution and artist relationships.","music-style-analysis") +
+    tool("▤","blue","Library","Keep imported playlists together in one place.","library") +
+    tool("≡","green","Lyrics","Read, adjust, and convert timestamped LRC files.","lyrics") +
+    '</div></section><section class="section-block"><div class="section-heading"><div><p class="eyebrow">RECENT</p><h2>Recently added playlists</h2></div><button class="text-link" data-page="library">View library →</button></div>' +
+    (items.length ? '<div class="playlist-card-list">' + items.slice(-4).reverse().map(playlistCard).join("") + '</div>' : empty("No playlists yet","Import a playlist JSON file to begin working with your collection.")) + '</section>';
+}
+function tool(icon, color, name, description, page) {
+  return '<button class="tool-card" data-page="' + page + '"><span class="tool-icon ' + color + '">' + icon + '</span><strong>' + name + '</strong><span>' + description + '</span><b>Open tool ↗</b></button>';
+}
+function analyzer() {
+  const items = playlists();
+  const rows = items.map((item, index) => {
+    const id = item.sourceId || "index-" + index;
+    return '<label class="selection-row"><input type="checkbox" data-select-playlist="' + esc(id) + '" ' + (state.selectedIds.includes(id) ? "checked" : "") + '><span class="selection-art">♫</span><span class="selection-info"><strong>' + esc(item.name) + '</strong><small>' + item.trackCount + ' tracks · ' + esc(item.provider || "Imported") + '</small></span><button type="button" class="mini-button" data-open-playlist="' + index + '">View</button></label>';
+  }).join("");
+  return '<section class="intro-row"><div><p class="eyebrow">COMPARE &amp; UNDERSTAND</p><h2>Bring your playlists into one view.</h2><p>Import playlist data from JSON files, select two or more collections, and inspect how they relate.</p></div><label class="button button-primary file-button">Import playlist JSON<input id="playlist-files" type="file" accept=".json,application/json" multiple hidden></label></section>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Playlist queue</h3><p>' + items.length + ' playlist(s) available for analysis</p></div><button class="button button-quiet" id="clear-imports">Clear imported</button></div>' +
+    (items.length ? '<div class="selection-list">' + rows + '</div>' : empty("Your queue is empty","Import one or more playlist JSON files to start.")) +
+    '<div class="panel-actions"><span class="selection-hint">Select at least two playlists to compare.</span><button class="button button-primary" id="run-analysis" ' + (state.selectedIds.length < 2 ? "disabled" : "") + '>Analyze selected playlists</button></div></section>' +
+    '<div id="playlist-detail-slot"></div><div id="analysis-result-slot">' + (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : "") + '</div>';
+}
+function analysisMarkup(result) {
+  const pairs = result.pairwise.map((pair) => {
+    const left = result.playlists.find((item) => item.id === pair.leftPlaylistId)?.name || pair.leftPlaylistId;
+    const right = result.playlists.find((item) => item.id === pair.rightPlaylistId)?.name || pair.rightPlaylistId;
+    return '<tr><td>' + esc(left) + ' / ' + esc(right) + '</td><td>' + pair.sharedTrackCount + '</td><td>' + (pair.trackSimilarity * 100).toFixed(1) + '%</td><td>' + pair.sharedArtistCount + '</td></tr>';
+  }).join("");
+  const groups = result.vennGroups.map((group) => '<div class="membership-row"><span>' + group.trackCount + ' track(s)</span><small>' + group.playlistIds.map((id) => esc(result.playlists.find((item) => item.id === id)?.name || id)).join(" · ") + '</small></div>').join("");
+  return '<section class="panel result-panel"><div class="panel-heading"><div><p class="eyebrow">ANALYSIS RESULT</p><h3>Playlist comparison</h3></div><div class="export-actions"><button class="button button-quiet" id="export-analysis-txt">Export TXT</button><button class="button button-quiet" id="export-analysis-json">Export JSON</button></div></div>' +
+    '<div class="result-stats"><div><strong>' + result.totalUniqueTrackCount + '</strong><span>Unique tracks</span></div><div><strong>' + result.duplicateEntryCount + '</strong><span>Repeated entries</span></div><div><strong>' + result.pairwise.length + '</strong><span>Comparisons</span></div></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>Playlist pair</th><th>Shared tracks</th><th>Similarity</th><th>Shared artists</th></tr></thead><tbody>' + pairs + '</tbody></table></div><h4 class="subheading">Track membership</h4><div class="membership-list">' + groups + '</div></section>';
+}
+function stylesPage() {
+  const saved = library.list().map((record) => record.playlist);
+  if (!saved.length) return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata. Missing evidence remains unknown rather than being guessed.</p></div><button class="button button-quiet" data-page="library">Manage library</button></section>' + empty("Your library is waiting","Save playlists to your Library before exploring music style analysis.");
+  const result = analyzeMusicStyles(saved);
+  const genres = result.genreDistribution.map((genre) => '<div class="genre-row"><div class="genre-row-top"><strong>' + esc(genre.label) + '</strong><span>' + genre.trackCount + ' tracks · ' + (genre.share * 100).toFixed(1) + '%</span></div><div class="bar-track"><span style="width:' + Math.min(100, genre.share * 100) + '%"></span></div><small>' + esc(genre.classification) + ' · ' + esc(genre.sources.join(", ")) + '</small></div>').join("");
+  const artists = result.artistAnalysis.slice(0,24).map((artist) => '<div class="artist-chip"><strong>' + esc(artist.artist) + '</strong><span>' + artist.trackCount + ' tracks</span></div>').join("");
+  return '<section class="intro-row"><div><p class="eyebrow">GENRE &amp; ARTIST RELATIONSHIPS</p><h2>Explore the sound of your collection.</h2><p>Style analysis uses imported metadata and attributed evidence. Unknown styles remain unclassified rather than guessed.</p></div><button class="button button-quiet" data-page="library">Manage library</button></section>' +
+    '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Tracks analyzed</span><strong>' + result.totalTracks + '</strong></article><article class="stat-card"><span class="stat-label">Classified tracks</span><strong>' + result.classifiedTrackCount + '</strong></article><article class="stat-card"><span class="stat-label">Distinct styles</span><strong>' + result.listeningProfile.distinctGenreCount + '</strong></article></section>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Genre distribution</h3><p>Based on imported tags and sourced style evidence</p></div></div>' + (genres || empty("No genre metadata available","Import playlists that contain genre tags or style evidence.")) + '</section>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Artist overview</h3><p>Artists represented in your saved playlists</p></div></div><div class="artist-grid">' + artists + '</div></section>';
+}
+function libraryPage() {
+  const records = library.list();
+  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + record.playlist.trackCount + ' tracks · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
+  return '<section class="intro-row"><div><p class="eyebrow">YOUR COLLECTION</p><h2>A home for your saved playlists.</h2><p>Saved playlists stay in this browser. Open a playlist, inspect its tracks, or export its data.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import playlists</button></section><section class="panel"><div class="panel-heading"><div><h3>Saved playlists</h3><p>' + records.length + ' item(s) in your library</p></div><button class="button button-quiet" id="clear-library" ' + (records.length ? "" : "disabled") + '>Clear library</button></div>' + (records.length ? '<div class="library-list">' + rows + '</div>' : empty("No saved playlists","Use the Playlist Analyzer to import and save your first playlist.")) + '</section><div id="library-track-slot"></div>';
+}
+function settingsPage() {
+  const current = settings.get();
+  return '<section class="intro-row"><div><p class="eyebrow">PREFERENCES</p><h2>Make the workspace yours.</h2><p>These settings are stored locally in this browser.</p></div></section><section class="panel settings-panel">' +
+    '<div class="setting-row"><div><strong>Appearance</strong><p>Choose how the workspace should look.</p></div><select id="setting-theme"><option value="system" ' + (current.theme==="system"?"selected":"") + '>System</option><option value="light" ' + (current.theme==="light"?"selected":"") + '>Light</option><option value="dark" ' + (current.theme==="dark"?"selected":"") + '>Dark</option></select></div>' +
+    '<div class="setting-row"><div><strong>Compact layout</strong><p>Reduce spacing in lists and tables.</p></div><input id="setting-compact" type="checkbox" ' + (current.compactMode?"checked":"") + '></div>' +
+    '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
+    '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
+}
+function lyricsPage() {
+  return '<section class="intro-row"><div><p class="eyebrow">LYRICS WORKSPACE</p><h2>Work with timestamped lyrics.</h2><p>Load an LRC file, adjust its timing, and export the corrected result.</p></div></section><section class="panel lyrics-workspace"><label class="field-label">LRC file<input id="lrc-file" type="file" accept=".lrc,.txt,text/plain"></label><label class="field-label">Or paste LRC content<textarea id="lrc-input" rows="9" placeholder="[00:01.20]First line&#10;[00:04.50]Second line"></textarea></label><div class="lyrics-controls"><label>Timing offset (ms)<input id="lrc-offset" type="number" value="0" step="50"></label><button class="button button-primary" id="parse-lrc">Parse lyrics</button></div><div id="lrc-preview" class="lrc-preview">' + (state.lrc ? lrcMarkup(state.lrc) : '<p class="muted">Your parsed lyrics will appear here.</p>') + '</div><button class="button button-quiet" id="export-lrc" ' + (state.lrc ? "" : "disabled") + '>Export adjusted LRC</button></section>';
+}
+function lrcMarkup(parsed) {
+  return parsed.lines.map((line) => '<div class="lrc-line"><time>' + (line.timeMs / 1000).toFixed(2) + 's</time><span>' + esc(line.text) + '</span></div>').join("") || '<p class="muted">No timestamped lines were found.</p>';
+}
+function render() {
+  const page = state.page;
+  document.documentElement.dataset.theme = settings.get().theme;
+  document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
+  const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Lyrics";
+  const content = ({ overview, "playlist-analyzer": analyzer, "music-style-analysis": stylesPage, library: libraryPage, settings: settingsPage, lyrics: lyricsPage })[page]();
+  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">WORKSPACE</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Local workspace</span></div><span class="version-label">Version 0.1</span></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC WORKSPACE</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library">Library <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
+  app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
+  bindEvents();
+}
+function showTracks(playlist, slot) {
+  if (!slot) return;
+  slot.innerHTML = '<section class="panel track-list-panel"><div class="panel-heading"><div><p class="eyebrow">PLAYLIST CONTENTS</p><h3>' + esc(playlist.name) + '</h3><p>' + playlist.trackCount + ' tracks · Select a track to view its details</p></div><button class="icon-button" id="close-track-list" aria-label="Close track list">×</button></div><div id="track-list-rows" class="track-list-rows"></div><div class="track-list-actions"><button class="button button-primary" id="save-playlist">Save to Library</button><button class="button button-quiet" id="export-playlist">Export JSON</button></div></section>';
+  renderTrackList(slot.querySelector("#track-list-rows"), playlist, (track, trigger) => dialog.open(track, trigger));
+  slot.querySelector("#close-track-list").addEventListener("click", () => slot.replaceChildren());
+  slot.querySelector("#save-playlist").addEventListener("click", () => {
+    const result = library.add(playlist);
+    notify(result.duplicate ? "This playlist is already in your Library." : "Playlist saved to Library.", result.duplicate ? "info" : "success");
+  });
+  slot.querySelector("#export-playlist").addEventListener("click", () => download(createExportFilename(playlist.name,"json"),exportPlaylist(playlist,"json"),"application/json"));
+}
+function bindEvents() {
+  document.querySelector("#playlist-files")?.addEventListener("change", async (event) => {
+    for (const file of [...event.target.files]) {
+      try {
+        const parsed = parsePlaylistJson(await file.text(), { fallbackName: file.name.replace(/\.json$/i,"") });
+        state.imported.push(...parsed);
+        notify("Imported " + parsed.length + " playlist(s) from " + file.name, "success");
+      } catch (error) { notify(file.name + ": " + error.message, "error"); }
+    }
+    render();
+  });
+  document.querySelector("#clear-imports")?.addEventListener("click", () => { state.imported=[]; state.selectedIds=[]; render(); });
+  document.querySelectorAll("[data-select-playlist]").forEach((input) => input.addEventListener("change", () => {
+    const id=input.dataset.selectPlaylist;
+    state.selectedIds=input.checked ? [...state.selectedIds,id] : state.selectedIds.filter((item)=>item!==id);
+    render();
+  }));
+  document.querySelector("#run-analysis")?.addEventListener("click", () => {
+    const selected=playlists().filter((item,index)=>state.selectedIds.includes(item.sourceId || "index-"+index));
+    try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }
+  });
+  document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
+  document.querySelector("#export-analysis-txt")?.addEventListener("click",()=>download("playlist-analysis.txt",exportAnalysis(state.currentAnalysis,"txt")));
+  document.querySelector("#export-analysis-json")?.addEventListener("click",()=>download("playlist-analysis.json",exportAnalysis(state.currentAnalysis,"json"),"application/json"));
+  document.querySelector("#clear-library")?.addEventListener("click",()=>{if(confirm("Remove every saved playlist from this browser?")){library.clear();render();}});
+  document.querySelectorAll("[data-library-remove]").forEach((button)=>button.addEventListener("click",()=>{library.remove(button.dataset.libraryRemove);render();notify("Playlist removed from Library.");}));
+  document.querySelectorAll("[data-library-export]").forEach((button)=>button.addEventListener("click",()=>{
+    const record=library.list().find((item)=>item.id===button.dataset.libraryExport);
+    if(record)download(createExportFilename(record.playlist.name,"json"),exportPlaylist(record.playlist,"json"),"application/json");
+  }));
+  document.querySelectorAll("[data-library-view]").forEach((button)=>button.addEventListener("click",()=>{
+    const record=library.list().find((item)=>item.id===button.dataset.libraryView);
+    if(record)showTracks(record.playlist,document.querySelector("#library-track-slot"));
+  }));
+  document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
+  document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
+  document.querySelector("#setting-remember")?.addEventListener("change",(event)=>settings.update({rememberLibrary:event.target.checked}));
+  document.querySelector("#reset-data")?.addEventListener("click",()=>{if(confirm("Reset all local playlists and preferences?")){library.clear();settings.reset();state.imported=[];state.selectedIds=[];state.currentAnalysis=null;render();}});
+  document.querySelector("#lrc-file")?.addEventListener("change",async(event)=>{const file=event.target.files?.[0];if(file)document.querySelector("#lrc-input").value=await file.text();});
+  document.querySelector("#parse-lrc")?.addEventListener("click",()=>{
+    try{const parsed=parseLrc(document.querySelector("#lrc-input").value);state.lrc=shiftLrc(parsed,Number(document.querySelector("#lrc-offset").value)||0);document.querySelector("#lrc-preview").innerHTML=lrcMarkup(state.lrc);document.querySelector("#export-lrc").disabled=false;}
+    catch(error){notify(error.message,"error");}
+  });
+  document.querySelector("#export-lrc")?.addEventListener("click",()=>{if(state.lrc)download("adjusted-lyrics.lrc",stringifyLrc(state.lrc));});
+}
+render();

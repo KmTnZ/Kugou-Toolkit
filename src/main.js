@@ -379,18 +379,6 @@ function initVennCanvas(analysis) {
     return best || { x: 400, y: 300 };
   };
 
-  const drawGrid = () => {
-    if (!grid) return;
-    ctx.strokeStyle = "rgba(150,160,185,.12)";
-    ctx.lineWidth = 1 / scale;
-    for (let x = 0; x <= world.w; x += 40) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.h); ctx.stroke();
-    }
-    for (let y = 0; y <= world.h; y += 40) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.w, y); ctx.stroke();
-    }
-  };
-
   const drawSetLabels = (rect, dpr) => {
     const occupied = [];
     ctx.font = "600 13px system-ui,sans-serif";

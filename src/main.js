@@ -59,7 +59,17 @@ const dialog = createTrackDetailDialog({
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
 }
-function playlists() { return state.imported.concat(library.list().map((record) => record.playlist)); }
+function playlists() {
+  const combined = state.imported.slice();
+  const known = combined.map((playlist) => ({ playlist }));
+  library.list().forEach((record) => {
+    if (!isPlaylistInLibrary(record.playlist, known)) {
+      combined.push(record.playlist);
+      known.push(record);
+    }
+  });
+  return combined;
+}
 function isPlaylistInLibrary(playlist, records = library.list()) {
   const firstTrackKey = (item) => {
     const track = item.tracks?.[0];

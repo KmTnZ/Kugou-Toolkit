@@ -19,7 +19,7 @@ export function createCreatorNetwork(root, options = {}) {
   const neighbors = new Set();
   const connectedEdges = new Set();
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  let motionMode = options.motionMode === "silk" ? "silk" : "elastic";
+  let motionMode = ["soft", "silk"].includes(options.motionMode) ? "soft" : "plastic";
   const initialPositions = nodes.map((node) => ({ x: node.x, y: node.y }));
 
   function resize() {
@@ -134,8 +134,8 @@ export function createCreatorNetwork(root, options = {}) {
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i];
         if (i !== dragging) {
-          const silk = motionMode === "silk";
-          let fx = -a.x * (silk ? .00065 : .0022), fy = -a.y * (silk ? .00065 : .0022);
+          const soft = motionMode === "soft";
+          let fx = -a.x * (soft ? .00065 : .0022), fy = -a.y * (soft ? .00065 : .0022);
           for (let j = i + 1; j < nodes.length; j++) {
             const b = nodes[j], dx = a.x - b.x, dy = a.y - b.y;
             const distance = Math.max(10, Math.hypot(dx, dy));
@@ -149,7 +149,7 @@ export function createCreatorNetwork(root, options = {}) {
             fx += pushX; fy += pushY;
             if (j !== dragging) { b.vx -= pushX * dt; b.vy -= pushY * dt; }
           }
-          // Silk is deliberately overdamped: it glides into place instead of storing spring energy.
+          // Soft is deliberately overdamped: it glides into place instead of storing spring energy.
           const damping = silk ? .72 : .91;
           const maxSpeed = silk ? 1.15 : 5;
           a.vx = clamp((a.vx + fx * dt) * damping, -maxSpeed, maxSpeed);
@@ -162,7 +162,7 @@ export function createCreatorNetwork(root, options = {}) {
         if (!a || !b) return;
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
         const target = 105 - Math.min(35, (edge.shared || 1) * 5);
-        const force = (d - target) * (motionMode === "silk" ? .000055 : .0008);
+        const force = (d - target) * (motionMode === "soft" ? .000055 : .0008);
         if (edge.a !== dragging) { a.vx += dx * force * dt; a.vy += dy * force * dt; }
         if (edge.b !== dragging) { b.vx -= dx * force * dt; b.vy -= dy * force * dt; }
       });
@@ -300,7 +300,7 @@ export function createCreatorNetwork(root, options = {}) {
       draw();
     },
     setMotionMode(mode) {
-      motionMode = mode === "silk" ? "silk" : "elastic";
+      motionMode = ["soft", "silk"].includes(mode) ? "soft" : "plastic";
       nodes.forEach((node) => { node.vx = 0; node.vy = 0; });
       draw();
     },

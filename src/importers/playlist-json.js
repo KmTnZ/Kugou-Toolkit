@@ -63,7 +63,9 @@ function normalizeRawTrack(raw, index) {
     album: asText(firstValue(raw, ["album", "album_name", "albumname"])) || null,
     durationMs: Number.isFinite(Number(durationMs)) && durationMs !== null ? Number(durationMs) : null,
     isrc: asText(raw.isrc) || null,
-    identifiers
+    identifiers,
+    genres: Array.isArray(raw.genres) ? raw.genres : Array.isArray(raw.tags) ? raw.tags : [],
+    styleEvidence: Array.isArray(raw.styleEvidence) ? raw.styleEvidence : []
   };
 }
 

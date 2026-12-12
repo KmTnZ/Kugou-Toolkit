@@ -168,8 +168,29 @@ function vennMarkup(result) {
   let threeSetOverview = "";
   if (ids.length >= 3) {
     const [a,b,c] = ids;
-    const graphic = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
-    threeSetOverview = '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Three-set overview · exact counts by membership</p></div></div><div class="venn-visual">' + graphic + '</div>' + (ids.length > 3 ? '<p class="venn-note">The diagram previews the first three playlists. The complete intersection matrix below includes every selected playlist.</p>' : '') + '</section>';
+    const outside = (member, container) => result.vennGroups
+      .filter((group) => group.playlistIds.includes(member) && !group.playlistIds.includes(container))
+      .reduce((sum, group) => sum + group.trackCount, 0);
+    const aInsideB = outside(a,b) === 0;
+    const bInsideA = outside(b,a) === 0;
+    const aInsideC = outside(a,c) === 0;
+    const cInsideA = outside(c,a) === 0;
+    let graphic = "";
+    let subtitle = "Three-set overview · exact counts by membership";
+    if (ids.length === 3 && aInsideB) {
+      subtitle = label(names[0]) + " is contained in " + label(names[1]);
+      graphic = '<svg viewBox="0 0 520 330" role="img" aria-label="Nested set diagram showing ' + label(names[0]) + ' contained in ' + label(names[1]) + '"><circle class="venn-circle venn-b" cx="235" cy="153" r="125"/><circle class="venn-circle venn-a" cx="195" cy="153" r="77"/><circle class="venn-circle venn-c" cx="300" cy="153" r="91"/><text class="venn-set-label" x="150" y="18" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="365" y="18" text-anchor="middle">' + label(names[2]) + '</text><text class="venn-set-label" x="195" y="153" text-anchor="middle">' + label(names[0]) + '</text>' + region([a],155,157) + region([a,b],180,192) + region([a,c],210,210) + region([a,b,c],215,164) + region([b],235,286) + region([b,c],350,245) + region([c],425,155) + '</svg>';
+    } else if (ids.length === 3 && bInsideA) {
+      subtitle = label(names[1]) + " is contained in " + label(names[0]);
+      graphic = '<svg viewBox="0 0 520 330" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-a" cx="235" cy="153" r="125"/><circle class="venn-circle venn-b" cx="195" cy="153" r="77"/><circle class="venn-circle venn-c" cx="300" cy="153" r="91"/><text class="venn-set-label" x="150" y="18" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="365" y="18" text-anchor="middle">' + label(names[2]) + '</text><text class="venn-set-label" x="195" y="153" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],235,286) + region([b],155,157) + region([a,b],180,192) + region([b,c],210,210) + region([a,c],350,245) + region([a,b,c],215,164) + region([c],425,155) + '</svg>';
+    } else if (ids.length === 3 && aInsideC) {
+      subtitle = label(names[0]) + " is contained in " + label(names[2]);
+      graphic = '<svg viewBox="0 0 520 330" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-c" cx="260" cy="153" r="125"/><circle class="venn-circle venn-a" cx="260" cy="153" r="77"/><circle class="venn-circle venn-b" cx="340" cy="153" r="91"/><text class="venn-set-label" x="260" y="18" text-anchor="middle">' + label(names[2]) + '</text><text class="venn-set-label" x="430" y="18" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="153" text-anchor="middle">' + label(names[0]) + '</text>' + region([a],230,157) + region([a,c],260,192) + region([a,b],285,210) + region([a,b,c],285,164) + region([c],200,286) + region([b,c],365,245) + region([b],455,155) + '</svg>';
+    } else {
+      const graphicSvg = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
+      graphic = graphicSvg;
+    }
+    threeSetOverview = '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>' + subtitle + '</p></div></div><div class="venn-visual">' + graphic + '</div>' + (ids.length > 3 ? '<p class="venn-note">The diagram previews the first three playlists. The complete intersection matrix below includes every selected playlist.</p>' : '') + '</section>';
     if (ids.length === 3) return threeSetOverview;
   }
 

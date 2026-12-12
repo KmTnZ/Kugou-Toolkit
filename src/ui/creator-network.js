@@ -19,6 +19,8 @@ export function createCreatorNetwork(root, options = {}) {
   const neighbors = new Set();
   const connectedEdges = new Set();
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  let motionMode = options.motionMode === "silk" ? "silk" : "elastic";
+  const initialPositions = nodes.map((node) => ({ x: node.x, y: node.y }));
 
   function resize() {
     const rect = root.getBoundingClientRect();
@@ -130,23 +132,30 @@ export function createCreatorNetwork(root, options = {}) {
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i];
         if (i !== dragging) {
-          let fx = -a.x * .0022, fy = -a.y * .0022;
+          const silk = motionMode === "silk";
+          let fx = -a.x * (silk ? .0015 : .0022), fy = -a.y * (silk ? .0015 : .0022);
           for (let j = i + 1; j < nodes.length; j++) {
             const b = nodes[j], dx = a.x - b.x, dy = a.y - b.y;
             const distance = Math.max(10, Math.hypot(dx, dy));
-            const force = 210 / (distance * distance);
+            const force = (silk ? 150 : 210) / (distance * distance);
             let pushX = dx * force, pushY = dy * force;
             if (distance < 78) {
-              const collision = (78 - distance) * .002;
+              const collision = (78 - distance) * (silk ? .0012 : .002);
               pushX += dx / distance * collision;
               pushY += dy / distance * collision;
             }
             fx += pushX; fy += pushY;
             if (j !== dragging) { b.vx -= pushX * dt; b.vy -= pushY * dt; }
           }
-          a.vx = (a.vx + fx * dt) * .91;
-          a.vy = (a.vy + fy * dt) * .91;
+          const damping = silk ? .965 : .91;
+          a.vx = clamp((a.vx + fx * dt) * damping, -5, 5);
+          a.vy = clamp((a.vy + fy * dt) * damping, -5, 5);
           a.x += a.vx * dt; a.y += a.vy * dt;
+          const screenPoint = screen(a), margin = Math.max(28, a.radius + 12);
+          if (screenPoint.x < margin) { a.x = (margin - offsetX) / scale; a.vx = Math.abs(a.vx) * .18; }
+          else if (screenPoint.x > width - margin) { a.x = (width - margin - offsetX) / scale; a.vx = -Math.abs(a.vx) * .18; }
+          if (screenPoint.y < margin) { a.y = (margin - offsetY) / scale; a.vy = Math.abs(a.vy) * .18; }
+          else if (screenPoint.y > height - margin) { a.y = (height - margin - offsetY) / scale; a.vy = -Math.abs(a.vy) * .18; }
         }
       }
       edges.forEach(edge => {
@@ -154,7 +163,7 @@ export function createCreatorNetwork(root, options = {}) {
         if (!a || !b) return;
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
         const target = 105 - Math.min(35, (edge.shared || 1) * 5);
-        const force = (d - target) * .0008;
+        const force = (d - target) * (motionMode === "silk" ? .00022 : .0008);
         if (edge.a !== dragging) { a.vx += dx * force * dt; a.vy += dy * force * dt; }
         if (edge.b !== dragging) { b.vx -= dx * force * dt; b.vy -= dy * force * dt; }
       });
@@ -207,7 +216,9 @@ export function createCreatorNetwork(root, options = {}) {
     const dx = p.x - pointerStart.x, dy = p.y - pointerStart.y;
     if (Math.hypot(dx, dy) > 4) moved = true;
     if (dragging >= 0) {
-      const w = world(p); nodes[dragging].x = w.x; nodes[dragging].y = w.y;
+      const margin = Math.max(24, nodes[dragging].radius + 10);
+      const bounded = { x: clamp(p.x, margin, width - margin), y: clamp(p.y, margin, height - margin) };
+      const w = world(bounded); nodes[dragging].x = w.x; nodes[dragging].y = w.y;
       nodes[dragging].vx = nodes[dragging].vy = 0; draw();
     } else if (moved) {
       offsetX = pointerStart.offsetX + dx; offsetY = pointerStart.offsetY + dy; draw();
@@ -265,7 +276,19 @@ export function createCreatorNetwork(root, options = {}) {
   return {
     selectNode(index) { if (index >= 0 && index < nodes.length) setSelection(index); },
     clearSelection() { setSelection(-1); },
-    resetView() { scale = 1; offsetX = width / 2; offsetY = height / 2; setSelection(-1); },
+    resetView() {
+      scale = 1; offsetX = width / 2; offsetY = height / 2; dragging = -1;
+      nodes.forEach((node, index) => { node.x = initialPositions[index].x; node.y = initialPositions[index].y; node.vx = 0; node.vy = 0; });
+      setSelection(-1);
+    },
+    locateSelected() {
+      if (selected < 0 || !nodes[selected]) return;
+      const point = nodes[selected];
+      offsetX = width / 2 - point.x * scale;
+      offsetY = height / 2 - point.y * scale;
+      draw();
+    },
+    setMotionMode(mode) { motionMode = mode === "silk" ? "silk" : "elastic"; },
     destroy() {
       destroyed = true; cancelAnimationFrame(animation); observer?.disconnect(); detailObserver?.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);

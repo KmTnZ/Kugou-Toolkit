@@ -2,61 +2,80 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "../src/providers/kugou-playlist-client.js";
 
-const resolvedPlaylist = {
-  id: "playlist-123",
-  name: "Electronic Set",
-  trackCount: 80,
-  sourceUrl: "https://www.kugou.com/songlist/gcid_3_example/",
-  description: "",
-  tracks: [{
-    title: "Signal",
-    artist: "Artist",
-    album: "Night Drive",
-    id: "A1B2C3D4E5F60718293A4B5C6D7E8F90",
-    durationMs: 215000,
-    coverUrl: "https://example.com/cover.jpg"
-  }]
+const resolverPayload = {
+  success: true,
+  data: {
+    kind: "playlist",
+    platform: "kugou",
+    result: {
+      id: "playlist-123",
+      name: "Electronic Set",
+      trackCount: 80,
+      description: "A test playlist",
+      tracks: [{
+        title: "Signal",
+        artist: "Artist",
+        album: "Night Drive",
+        hash: "A1B2C3D4E5F60718293A4B5C6D7E8F90",
+        durationMs: 215000,
+        coverUrl: "https://example.com/cover.jpg"
+      }]
+    }
+  }
 };
 
-test("uses the vendored Kugou parser before contacting the resolver", async () => {
-  let resolverCalled = false;
-  const playlist = await fetchKugouPlaylist("https://www.kugou.com/songlist/gcid_3_example/", {
-    provider: { parse: async () => resolvedPlaylist },
-    fetch: async () => { resolverCalled = true; throw new Error("Resolver should not be called"); }
-  });
+test("resolves Kugou short links directly through the existing Playlist Out API", async () => {
+  const inputs = [
+    "https://t1.kugou.com/2Zypp8aG8V2",
+    "https://t1.kugou.com/2ZywZ77G8V2"
+  ];
 
-  assert.equal(resolverCalled, false);
-  assert.equal(playlist.name, "Electronic Set");
-  assert.equal(playlist.trackCount, 1);
-  assert.equal(playlist.reportedTrackCount, 80);
-  assert.equal(playlist.sourceId, "kugou-playlist-123");
-  assert.equal(playlist.tracks[0].title, "Signal");
-  assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
-  assert.equal(playlist.tracks[0].durationMs, 215000);
-  assert.equal(playlist.tracks[0].identifiers[0].id, "A1B2C3D4E5F60718293A4B5C6D7E8F90");
-  assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
+  for (const input of inputs) {
+    let requestedUrl;
+    const playlist = await fetchKugouPlaylist(input, {
+      fetch: async (url) => {
+        requestedUrl = new URL(url);
+        return { ok: true, json: async () => structuredClone(resolverPayload) };
+      }
+    });
+
+    assert.equal(requestedUrl.origin, "https://playlistout-api.lengxiqwq.com");
+    assert.equal(requestedUrl.pathname, "/api/v1/resolve");
+    assert.equal(requestedUrl.searchParams.get("q"), input);
+    assert.equal(requestedUrl.searchParams.get("type"), "playlist");
+    assert.equal(requestedUrl.searchParams.get("platform"), "kugou");
+    assert.equal(playlist.name, "Electronic Set");
+    assert.equal(playlist.trackCount, 1);
+    assert.equal(playlist.reportedTrackCount, 80);
+    assert.equal(playlist.sourceId, "kugou-playlist-playlist-123");
+    assert.equal(playlist.tracks[0].title, "Signal");
+    assert.deepEqual(playlist.tracks[0].artists, ["Artist"]);
+    assert.equal(playlist.tracks[0].durationMs, 215000);
+    assert.equal(playlist.tracks[0].identifiers[0].id, "A1B2C3D4E5F60718293A4B5C6D7E8F90");
+    assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
+  }
 });
 
-test("does not call an external playlist resolver when local parsing fails", async () => {
+test("rejects empty input before making a network request", async () => {
   let fetchCalled = false;
   await assert.rejects(
-    fetchKugouPlaylist("https://www.kugou.com/songlist/gcid_3_example/", {
-      provider: {
-        parse: async () => {
-          const error = new Error("Browser transport blocked the direct Kugou request.");
-          error.code = "UPSTREAM_ERROR";
-          throw error;
-        }
-      },
-      fetch: async () => { fetchCalled = true; throw new Error("External resolver must not be called"); }
-    }),
-    /Browser transport blocked/
+    fetchKugouPlaylist("  ", { fetch: async () => { fetchCalled = true; } }),
+    /Paste a Kugou playlist link/
   );
   assert.equal(fetchCalled, false);
 });
 
-test("rejects empty input before making a network request", async () => {
-  await assert.rejects(fetchKugouPlaylist("  "), /Paste a Kugou playlist link/);
+test("reports resolver rate limits with a useful message", async () => {
+  await assert.rejects(
+    fetchKugouPlaylist("https://t1.kugou.com/example", {
+      fetch: async () => ({
+        ok: false,
+        status: 429,
+        json: async () => ({ success: false, error: { code: "RATE_LIMITED" } })
+      })
+    }),
+    /resolver is busy/
+  );
 });
 
 test("loads Kugou song metadata using the track hash ID", async () => {

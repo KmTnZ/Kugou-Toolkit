@@ -11,6 +11,8 @@ test("normalizes a track and keeps provider identifiers and style metadata", () 
     album: " Example Album ",
     durationMs: 183000,
     isrc: "US-ABC-26-00001",
+    producers: [],
+    coverUrl: null,
     identifiers: [{ provider: "kugou", id: "kg-123" }],
     genres: ["Electronic"],
     styleEvidence: [{ label: "Dubstep", source: "MusicBrainz", classification: "supported", confidence: 0.9 }]
@@ -39,6 +41,8 @@ test("accepts a single artist and optional metadata", () => {
   assert.equal(track.album, null);
   assert.equal(track.durationMs, null);
   assert.equal(track.isrc, null);
+  assert.deepEqual(track.producers, []);
+  assert.equal(track.coverUrl, null);
   assert.deepEqual(track.genres, []);
   assert.deepEqual(track.styleEvidence, []);
 });

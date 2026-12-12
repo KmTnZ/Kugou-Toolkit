@@ -29,7 +29,7 @@ test("exports analysis summaries as TXT and JSON", () => {
     sample,
     { name: "Other", tracks: [{ title: "First Track", artists: ["Artist A"] }] }
   ]);
-  assert.match(exportAnalysis(analysis, "txt"), /100\.0% track similarity/);
+  assert.match(exportAnalysis(analysis, "txt"), /50\.0% track similarity/);
   assert.equal(JSON.parse(exportAnalysis(analysis, "json")).analysis.playlistCount, 2);
 });
 

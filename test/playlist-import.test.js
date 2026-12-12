@@ -9,7 +9,7 @@ test("imports normalized playlist JSON and Kugou-style track fields", () => {
     name: "Imported",
     listid: "123",
     songs: [
-      { songname: "Track One", singer: "Artist One", hash: "ABC", timelength: 210 },
+      { songname: "Track One", singer: "Artist One", hash: "ABC", timelength: 210, producer: "Producer One、Producer Two", cover: "https://example.com/cover.jpg" },
       { title: "Track Two", artists: [{ name: "Artist Two" }], audio_id: 456, durationMs: 180000 }
     ]
   }));
@@ -18,6 +18,8 @@ test("imports normalized playlist JSON and Kugou-style track fields", () => {
   assert.equal(playlist.trackCount, 2);
   assert.equal(playlist.tracks[0].identifiers[0].provider, "kugou-hash");
   assert.equal(playlist.tracks[0].durationMs, 210000);
+  assert.deepEqual(playlist.tracks[0].producers, ["Producer One", "Producer Two"]);
+  assert.equal(playlist.tracks[0].coverUrl, "https://example.com/cover.jpg");
   assert.equal(playlist.tracks[1].artists[0], "Artist Two");
 });
 

@@ -124,86 +124,185 @@ function analyzer() {
     '<div id="playlist-detail-slot"></div><div id="analysis-result-slot">' + (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : "") + '</div>';
 }
 function vennMarkup(result) {
-  const names = result.playlists.map((item) => item.name);
-  const ids = result.playlists.map((item) => item.id);
-  const counts = new Map();
-  for (const group of result.vennGroups) {
-    const key = group.playlistIds.slice().sort().join("|");
-    counts.set(key, group.trackCount);
-  }
-  const countFor = (members) => counts.get(members.slice().sort().join("|")) || 0;
-  const diagramCountFor = (members) => {
-    if (ids.length <= 3) return countFor(members);
-    const target = members.slice().sort().join("|");
-    return result.vennGroups.reduce((sum, group) => {
-      const visibleMembers = group.playlistIds.filter((id) => ids.slice(0, 3).includes(id)).sort().join("|");
-      return sum + (visibleMembers === target ? group.trackCount : 0);
-    }, 0);
+  const names = result.playlists.map((item)=>item.name);
+  const ids = result.playlists.map((item)=>item.id);
+  const projected = result.vennGroups.map((group)=>({
+    playlistIds:group.playlistIds.filter((id)=>ids.slice(0,3).includes(id)),
+    trackCount:group.trackCount
+  }));
+  const summary = [...new Map(projected.map((group)=>{
+    const key=group.playlistIds.slice().sort().join("|");
+    return [key,{playlistIds:group.playlistIds,trackCount:0}];
+  })).values()];
+  summary.forEach((item)=>{
+    item.trackCount=projected.filter((group)=>group.playlistIds.slice().sort().join("|")===item.playlistIds.slice().sort().join("|")).reduce((sum,group)=>sum+group.trackCount,0);
+  });
+  const config={ids:ids.slice(0,3),names:names.slice(0,3),groups:summary.filter((group)=>group.trackCount>0),total:result.totalUniqueTrackCount};
+  const payload=esc(JSON.stringify(config));
+  return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Explore exact membership regions · Drag to move · Wheel or pinch to zoom</p></div></div><div class="venn-canvas-shell" data-venn-config="'+payload+'"><div class="venn-canvas-toolbar"><button class="mini-button" type="button" data-venn-grid aria-pressed="false">Show grid</button><span class="venn-zoom-level" aria-live="polite">100%</span><button class="mini-button" type="button" data-venn-reset>Reset view</button><button class="button button-primary" type="button" data-venn-view hidden>View details</button></div><div class="venn-canvas-viewport"><canvas class="venn-canvas" aria-label="Interactive playlist overlap diagram. Select a region to highlight its tracks." role="img"></canvas></div><div class="venn-detail-panel" hidden></div></div><p class="venn-note">Numbers appear only for the selected region. Empty intersections are not displayed.</p></section>';
+}
+
+function initVennCanvas(analysis) {
+  const shell=document.querySelector(".venn-canvas-shell");
+  if(!shell||!analysis)return;
+  const canvas=shell.querySelector("canvas"),ctx=canvas.getContext("2d");
+  const viewport=shell.querySelector(".venn-canvas-viewport");
+  const gridButton=shell.querySelector("[data-venn-grid]");
+  const resetButton=shell.querySelector("[data-venn-reset]");
+  const viewButton=shell.querySelector("[data-venn-view]");
+  const detail=shell.querySelector(".venn-detail-panel");
+  const config=JSON.parse(shell.dataset.vennConfig);
+  const ids=config.ids;
+  const groups=config.groups;
+  const names=config.names;
+  const circles=(()=>{
+    const subset=(member,container)=>analysis.vennGroups.filter(g=>g.playlistIds.includes(member)&&!g.playlistIds.includes(container)).reduce((sum,g)=>sum+g.trackCount,0)===0;
+    if(ids.length===3&&subset(ids[0],ids[1]))return [
+      {x:305,y:300,r:145,name:names[0],color:"#9b86ff"},
+      {x:390,y:300,r:250,name:names[1],color:"#ffb779"},
+      {x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
+    ];
+    if(ids.length===3&&subset(ids[1],ids[0]))return [
+      {x:390,y:300,r:250,name:names[0],color:"#9b86ff"},
+      {x:305,y:300,r:145,name:names[1],color:"#ffb779"},
+      {x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
+    ];
+    if(ids.length===3&&subset(ids[0],ids[2]))return [
+      {x:400,y:300,r:145,name:names[0],color:"#9b86ff"},
+      {x:300,y:300,r:185,name:names[1],color:"#ffb779"},
+      {x:400,y:300,r:250,name:names[2],color:"#66d8c1"}
+    ];
+    return [
+      {x:300,y:250,r:205,name:names[0],color:"#9b86ff"},
+      {x:500,y:250,r:205,name:names[1],color:"#ffb779"},
+      {x:400,y:390,r:205,name:names[2],color:"#66d8c1"}
+    ];
+  })();
+  let scale=1,tx=0,ty=0,grid=false,selected=null,anim=null,raf=0;
+  const pointers=new Map();
+  let gesture=null;
+  const world={w:800,h:600};
+  const membershipAt=(x,y)=>circles.slice(0,ids.length).filter(c=>(x-c.x)**2+(y-c.y)**2<c.r*c.r).map(c=>c.name);
+  const groupFor=(members)=>groups.find(g=>g.playlistIds.length===members.length&&g.playlistIds.every(id=>members.includes(names[ids.indexOf(id)])));
+  const regionKey=(members)=>members.map(name=>ids[names.indexOf(name)]).filter(Boolean).sort().join("|");
+  const matchingGroup=(members)=>groups.find(g=>g.playlistIds.slice().sort().join("|")===regionKey(members));
+  const screenToWorld=(x,y)=>({x:(x-tx)/scale,y:(y-ty)/scale});
+  const resize=()=>{
+    const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
+    const fit=Math.min(rect.width/world.w,rect.height/world.h);
+    scale=fit;tx=(rect.width-world.w*scale)/2;ty=(rect.height-world.h*scale)/2;
+    draw();
   };
-  const total = result.totalUniqueTrackCount;
-  const label = (value) => esc(value);
-  const region = (members, x, y, color = "currentColor") =>
-    '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="venn-count" fill="' + color + '">' + diagramCountFor(members) + '</text>';
-
-  if (ids.length === 2) {
-    const [a, b] = ids;
-    const aOnly = countFor([a]), bOnly = countFor([b]), shared = countFor([a,b]);
-    const aInsideB = aOnly === 0 && shared > 0;
-    const bInsideA = bOnly === 0 && shared > 0;
-    let graphic = "";
-    if (aInsideB || bInsideA) {
-      const outer = aInsideB ? b : a;
-      const inner = aInsideB ? a : b;
-      const outerName = aInsideB ? names[1] : names[0];
-      const innerName = aInsideB ? names[0] : names[1];
-      graphic = '<svg viewBox="0 0 520 260" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-b" cx="260" cy="130" r="105"/><circle class="venn-circle venn-a" cx="260" cy="130" r="57"/><text class="venn-set-label" x="260" y="42" text-anchor="middle">' + label(outerName) + '</text><text class="venn-set-label" x="260" y="126" text-anchor="middle">' + label(innerName) + '</text>' + region([inner,outer],260,151) + region([outer],260,225) + '</svg>';
-    } else if (shared === 0) {
-      graphic = '<svg viewBox="0 0 520 250" role="img" aria-label="Disjoint sets"><circle class="venn-circle venn-a" cx="145" cy="130" r="78"/><circle class="venn-circle venn-b" cx="375" cy="130" r="78"/><text class="venn-set-label" x="145" y="30" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="375" y="30" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],145,135) + region([b],375,135) + '</svg>';
-    } else {
-      graphic = '<svg viewBox="0 0 520 250" role="img" aria-label="Two-set Venn diagram"><circle class="venn-circle venn-a" cx="190" cy="122" r="88"/><circle class="venn-circle venn-b" cx="330" cy="122" r="88"/><text class="venn-set-label" x="145" y="24" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="375" y="24" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],150,127) + region([a,b],260,127) + region([b],370,127) + '</svg>';
+  const bestLabelPosition=(members)=>{
+    let best=null,bestScore=-1;
+    for(let y=55;y<555;y+=7)for(let x=55;x<745;x+=7){
+      const hit=membershipAt(x,y);
+      if(regionKey(hit)!==regionKey(members))continue;
+      const clearance=Math.min(...circles.slice(0,ids.length).map(c=>Math.abs(Math.hypot(x-c.x,y-c.y)-c.r)));
+      if(clearance>bestScore){bestScore=clearance;best={x,y};}
     }
-    return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Exact track membership across both playlists</p></div></div><div class="venn-visual">' + graphic + '</div><div class="venn-legend"><span><i class="venn-dot venn-left"></i>' + label(names[0]) + '</span><span><i class="venn-dot venn-right"></i>' + label(names[1]) + '</span></div></section>';
-  }
-
-  let threeSetOverview = "";
-  if (ids.length >= 3) {
-    const [a,b,c] = ids;
-    const outside = (member, container) => result.vennGroups
-      .filter((group) => group.playlistIds.includes(member) && !group.playlistIds.includes(container))
-      .reduce((sum, group) => sum + group.trackCount, 0);
-    const aInsideB = outside(a,b) === 0;
-    const bInsideA = outside(b,a) === 0;
-    const aInsideC = outside(a,c) === 0;
-    const cInsideA = outside(c,a) === 0;
-    let graphic = "";
-    let subtitle = "Three-set overview · exact counts by membership";
-    if (ids.length === 3 && aInsideB) {
-      subtitle = label(names[0]) + " is contained in " + label(names[1]);
-      graphic = '<svg viewBox="0 0 520 330" role="img" aria-label="Nested set diagram showing ' + label(names[0]) + ' contained in ' + label(names[1]) + '"><circle class="venn-circle venn-b" cx="235" cy="153" r="125"/><circle class="venn-circle venn-a" cx="195" cy="153" r="77"/><circle class="venn-circle venn-c" cx="300" cy="153" r="91"/><text class="venn-set-label" x="150" y="18" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="365" y="18" text-anchor="middle">' + label(names[2]) + '</text><text class="venn-set-label" x="195" y="153" text-anchor="middle">' + label(names[0]) + '</text>' + region([a],155,157) + region([a,b],180,192) + region([a,c],210,210) + region([a,b,c],215,164) + region([b],235,286) + region([b,c],350,245) + region([c],425,155) + '</svg>';
-    } else if (ids.length === 3 && bInsideA) {
-      subtitle = label(names[1]) + " is contained in " + label(names[0]);
-      graphic = '<svg viewBox="0 0 520 330" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-a" cx="235" cy="153" r="125"/><circle class="venn-circle venn-b" cx="195" cy="153" r="77"/><circle class="venn-circle venn-c" cx="300" cy="153" r="91"/><text class="venn-set-label" x="150" y="18" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="365" y="18" text-anchor="middle">' + label(names[2]) + '</text><text class="venn-set-label" x="195" y="153" text-anchor="middle">' + label(names[1]) + '</text>' + region([a],235,286) + region([b],155,157) + region([a,b],180,192) + region([b,c],210,210) + region([a,c],350,245) + region([a,b,c],215,164) + region([c],425,155) + '</svg>';
-    } else if (ids.length === 3 && aInsideC) {
-      subtitle = label(names[0]) + " is contained in " + label(names[2]);
-      graphic = '<svg viewBox="0 0 520 330" role="img" aria-label="Nested set diagram"><circle class="venn-circle venn-c" cx="260" cy="153" r="125"/><circle class="venn-circle venn-a" cx="260" cy="153" r="77"/><circle class="venn-circle venn-b" cx="340" cy="153" r="91"/><text class="venn-set-label" x="260" y="18" text-anchor="middle">' + label(names[2]) + '</text><text class="venn-set-label" x="430" y="18" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="153" text-anchor="middle">' + label(names[0]) + '</text>' + region([a],230,157) + region([a,c],260,192) + region([a,b],285,210) + region([a,b,c],285,164) + region([c],200,286) + region([b,c],365,245) + region([b],455,155) + '</svg>';
-    } else {
-      const graphicSvg = '<svg viewBox="0 0 520 310" role="img" aria-label="Three-set Venn diagram"><circle class="venn-circle venn-a" cx="205" cy="112" r="91"/><circle class="venn-circle venn-b" cx="315" cy="112" r="91"/><circle class="venn-circle venn-c" cx="260" cy="190" r="91"/><text class="venn-set-label" x="150" y="23" text-anchor="middle">' + label(names[0]) + '</text><text class="venn-set-label" x="370" y="23" text-anchor="middle">' + label(names[1]) + '</text><text class="venn-set-label" x="260" y="300" text-anchor="middle">' + label(names[2]) + '</text>' + region([a],145,105) + region([b],375,105) + region([c],260,264) + region([a,b],260,86) + region([a,c],190,185) + region([b,c],330,185) + region([a,b,c],260,164) + '</svg>';
-      graphic = graphicSvg;
+    return best||{x:400,y:300};
+  };
+  const draw=()=>{
+    if(!ctx)return;
+    const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,rect.width,rect.height);
+    ctx.save();ctx.translate(tx,ty);ctx.scale(scale,scale);
+    if(grid){
+      ctx.strokeStyle="rgba(150,160,185,.12)";ctx.lineWidth=1/scale;
+      for(let x=0;x<=world.w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}
+      for(let y=0;y<=world.h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
     }
-    threeSetOverview = '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>' + subtitle + '</p></div></div><div class="venn-visual">' + graphic + '</div>' + (ids.length > 3 ? '<p class="venn-note">The diagram previews the first three playlists. The complete intersection matrix below includes every selected playlist.</p>' : '') + '</section>';
-    if (ids.length === 3) return threeSetOverview;
-  }
-
-  // For four or more sets, the complete UpSet-style matrix supplements the three-set overview.
-  const groups = [...result.vennGroups].sort((x,y) => y.trackCount - x.trackCount);
-  const head = ids.map((id,i) => '<th title="' + label(names[i]) + '">' + label(names[i]) + '</th>').join("");
-  const rows = groups.map((group) => {
-    const active = new Set(group.playlistIds);
-    const dots = ids.map((id) => '<td><span class="set-dot ' + (active.has(id) ? "is-active" : "") + '"></span></td>').join("");
-    const members = group.playlistIds.map((id) => label(names[ids.indexOf(id)] || id)).join(" ∩ ");
-    return '<tr><td class="set-intersection-name">' + (members || "—") + '</td>' + dots + '<td class="set-count">' + group.trackCount + '</td></tr>';
-  }).join("");
-  return threeSetOverview + '<section class="venn-section"><div class="section-heading"><div><h4>Set intersections</h4><p>Membership matrix · ' + ids.length + ' playlists · ' + total + ' unique tracks</p></div></div><div class="set-matrix-wrap"><table class="set-matrix"><thead><tr><th>Intersection</th>' + head + '<th>Tracks</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+    circles.slice(0,ids.length).forEach((c)=>{
+      ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
+      ctx.fillStyle=c.color;ctx.globalAlpha=.12;ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=c.color;ctx.lineWidth=2/scale;ctx.stroke();
+    });
+    ctx.font=(13/scale)+"px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    circles.slice(0,ids.length).forEach((c)=>{
+      const angle=-Math.PI/2, x=c.x+Math.cos(angle)*(c.r+23), y=c.y+Math.sin(angle)*(c.r+23);
+      ctx.lineWidth=4/scale;ctx.strokeStyle=getComputedStyle(shell).getPropertyValue("--surface")||"#191b28";ctx.strokeText(c.name,x,y);
+      ctx.fillStyle="#f4f3ff";ctx.fillText(c.name,x,y);
+    });
+    if(selected){
+      const c=selected.members;
+      const start=selected.start,end=selected.end;
+      const ease=(t)=>.5-.5*Math.cos(Math.PI*t);
+      const t=Math.min(1,(performance.now()-start)/360),e=ease(t);
+      const p={x:anim.from.x+(anim.to.x-anim.from.x)*e,y:anim.from.y+(anim.to.y-anim.from.y)*e};
+      ctx.font=(16/scale)+"px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.lineWidth=5/scale;ctx.strokeStyle="#141622";ctx.strokeText(String(selected.group.trackCount),p.x,p.y);
+      ctx.fillStyle="#ffffff";ctx.fillText(String(selected.group.trackCount),p.x,p.y);
+      if(t<1)raf=requestAnimationFrame(draw);
+    }
+    ctx.restore();
+    shell.querySelector(".venn-zoom-level").textContent=Math.round(scale/(Math.min(rect.width/world.w,rect.height/world.h))*100)+"%";
+  };
+  const selectAt=(x,y)=>{
+    const point=screenToWorld(x,y),members=membershipAt(point.x,point.y);
+    const group=matchingGroup(members);
+    if(!group){selected=null;viewButton.hidden=true;detail.hidden=true;draw();return;}
+    if(selected&&selected.group.playlistIds.join("|")===group.playlistIds.join("|")){
+      selected=null;viewButton.hidden=true;detail.hidden=true;draw();return;
+    }
+    const target=bestLabelPosition(members);
+    selected={group,members,start:performance.now(),end:performance.now()+360};
+    anim={from:point,to:target};
+    viewButton.hidden=false;detail.hidden=true;draw();
+  };
+  canvas.addEventListener("wheel",(event)=>{
+    event.preventDefault();const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const factor=Math.exp(-event.deltaY*.0012),next=Math.max(.45,Math.min(5,scale*factor));
+    const ratio=next/scale;tx=x-(x-tx)*ratio;ty=y-(y-ty)*ratio;scale=next;draw();
+  },{passive:false});
+  canvas.addEventListener("pointerdown",(event)=>{
+    canvas.setPointerCapture(event.pointerId);pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(pointers.size===1)gesture={x:event.clientX,y:event.clientY,tx,ty,moved:false};
+    else if(pointers.size===2){
+      const pts=[...pointers.values()],dx=pts[1].x-pts[0].x,dy=pts[1].y-pts[0].y;
+      gesture={pinch:true,distance:Math.hypot(dx,dy),scale,center:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2},tx,ty};
+    }
+  });
+  canvas.addEventListener("pointermove",(event)=>{
+    if(!pointers.has(event.pointerId))return;
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(pointers.size===2&&gesture?.pinch){
+      const pts=[...pointers.values()],dx=pts[1].x-pts[0].x,dy=pts[1].y-pts[0].y;
+      const center={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+      const rect=canvas.getBoundingClientRect(),cx=center.x-rect.left,cy=center.y-rect.top;
+      const oldCenter={x:gesture.center.x-rect.left,y:gesture.center.y-rect.top};
+      const next=Math.max(.45,Math.min(5,gesture.scale*Math.hypot(dx,dy)/Math.max(1,gesture.distance)));
+      const ratio=next/gesture.scale;tx=cx-(oldCenter.x-gesture.tx)*ratio;ty=cy-(oldCenter.y-gesture.ty)*ratio;scale=next;draw();
+    }else if(pointers.size===1&&gesture&&!gesture.pinch){
+      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+      if(Math.hypot(dx,dy)>5)gesture.moved=true;
+      tx=gesture.tx+dx;ty=gesture.ty+dy;draw();
+    }
+  });
+  const endPointer=(event)=>{
+    const wasTap=gesture&&!gesture.moved&&!gesture.pinch&&pointers.size===1;
+    if(wasTap){const rect=canvas.getBoundingClientRect();selectAt(event.clientX-rect.left,event.clientY-rect.top);}
+    pointers.delete(event.pointerId);
+    if(pointers.size===0)gesture=null;
+    else if(pointers.size===1){const remaining=[...pointers.values()][0];gesture={x:remaining.x,y:remaining.y,tx,ty,moved:true};}
+  };
+  canvas.addEventListener("pointerup",endPointer);canvas.addEventListener("pointercancel",endPointer);
+  gridButton.addEventListener("click",()=>{grid=!grid;gridButton.textContent=grid?"Hide grid":"Show grid";gridButton.setAttribute("aria-pressed",String(grid));draw();});
+  resetButton.addEventListener("click",resize);
+  viewButton.addEventListener("click",()=>{
+    if(!selected)return;
+    const chosen=selected.group.playlistIds.slice().sort().join("|");
+    const matched=analysis.vennGroups.filter(g=>g.playlistIds.filter(id=>ids.slice(0,3).includes(id)).sort().join("|")===chosen);
+    const tracks=[...new Map(matched.flatMap(g=>g.tracks||[]).map(track=>[track.identifiers?.[0]?.id||track.title+"::"+(track.artists||[]).join("|"),track])).values()];
+    detail.hidden=false;
+    detail.innerHTML='<div class="panel-heading"><div><h4>Selected intersection</h4><p>'+esc(selected.members.join(" ∩ "))+' · '+tracks.length+' tracks</p></div><button class="icon-button" type="button" data-venn-close aria-label="Close details">×</button></div><div class="venn-track-list" id="venn-track-list"></div>';
+    if(tracks.length)renderTrackList(detail.querySelector("#venn-track-list"),{name:"Selected intersection",provider:"kugou",sourceId:"venn-selection",tracks},(track,trigger)=>dialog.open(track,trigger));
+    else detail.insertAdjacentHTML("beforeend",'<p>No track-level records are available for this intersection.</p>');
+    detail.querySelector("[data-venn-close]").addEventListener("click",()=>{detail.hidden=true;});
+  });
+  if("ResizeObserver"in window)new ResizeObserver(resize).observe(viewport);else window.addEventListener("resize",resize);
+  resize();
 }
 function analysisMarkup(result) {
   const pairs = result.pairwise.map((pair) => {
@@ -294,6 +393,7 @@ function render() {
   app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
+  if(state.currentAnalysis)initVennCanvas(state.currentAnalysis);
 }
 function showTracks(playlist, slot) {
   if (!slot) return;

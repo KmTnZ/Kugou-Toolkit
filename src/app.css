@@ -53,3 +53,16 @@
 }
 
 @media(min-width:1051px){.tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.venn-section{margin:24px 0 28px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.venn-section h4{margin:0;font-size:14px}
+.venn-section .section-heading{margin-bottom:6px}
+.venn-section .section-heading p{margin:5px 0;color:var(--muted);font-size:10px}
+.venn-visual{max-width:560px;margin:0 auto}
+.venn-visual svg{display:block;width:100%;height:auto;overflow:visible}
+.venn-visual text{fill:#fff;font:700 17px "DM Sans",sans-serif}
+.venn-legend{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.venn-legend span{display:inline-flex;align-items:center;gap:7px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--muted)}
+.venn-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%}
+.venn-left{background:#a99aff}.venn-right{background:#ffbd83}
+.venn-note{margin:12px 0 0;text-align:center;color:var(--muted);font-size:10px}

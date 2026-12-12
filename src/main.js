@@ -193,7 +193,11 @@ function analysisMarkup(result) {
     return '<tr><td>' + esc(left) + ' / ' + esc(right) + '</td><td>' + pair.sharedTrackCount + '</td><td>' + (pair.trackSimilarity * 100).toFixed(1) + '%</td><td>' + pair.sharedArtistCount + '</td></tr>';
   }).join("");
   const venn = vennMarkup(result);
-  const groups = result.vennGroups.map((group) => '<div class="membership-row"><span>' + group.trackCount + ' track(s)</span><small>' + group.playlistIds.map((id) => esc(result.playlists.find((item) => item.id === id)?.name || id)).join(" · ") + '</small></div>').join("");
+  const groups = result.vennGroups
+    .map((group, index) => {
+      const members = group.playlistIds.map((id) => result.playlists.find((item) => item.id === id)?.name || id);
+      return '<section class="membership-group"><button class="membership-row" type="button" data-membership-index="' + index + '" aria-expanded="false" aria-controls="membership-tracks-' + index + '"><span class="membership-count">' + group.trackCount + ' track(s)</span><span class="membership-names">' + members.map(esc).join(" · ") + '</span><span class="membership-chevron" aria-hidden="true">⌄</span></button><div class="membership-tracks" id="membership-tracks-' + index + '" hidden></div></section>';
+    }).join("");
   return '<section class="panel result-panel"><div class="panel-heading"><div><p class="eyebrow">ANALYSIS RESULT</p><h3>Playlist comparison</h3></div><div class="export-actions"><button class="button button-quiet" id="export-analysis-txt">Export TXT</button><button class="button button-quiet" id="export-analysis-json">Export JSON</button></div></div>' +
     '<div class="result-stats"><div><strong>' + result.totalUniqueTrackCount + '</strong><span>Unique tracks</span></div><div><strong>' + result.duplicateEntryCount + '</strong><span>Repeated entries</span></div><div><strong>' + result.pairwise.length + '</strong><span>Comparisons</span></div></div>' +
     venn + '<div class="table-wrap"><table><thead><tr><th>Playlist pair</th><th>Shared tracks</th><th>Similarity</th><th>Shared artists</th></tr></thead><tbody>' + pairs + '</tbody></table></div><h4 class="subheading">Track membership</h4><div class="membership-list">' + groups + '</div></section>';
@@ -330,6 +334,26 @@ function bindEvents() {
     try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }
   });
   document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
+  document.querySelectorAll("[data-membership-index]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.membershipIndex);
+      const group = state.currentAnalysis?.vennGroups[index];
+      const panel = document.querySelector("#membership-tracks-" + index);
+      if (!group || !panel) return;
+      const expanded = button.getAttribute("aria-expanded") === "true";
+      button.setAttribute("aria-expanded", String(!expanded));
+      panel.hidden = expanded;
+      if (!expanded && !panel.dataset.rendered) {
+        renderTrackList(panel, {
+          name: "Tracks in this intersection",
+          provider: "analysis",
+          sourceId: "analysis-membership-" + index,
+          tracks: group.tracks
+        }, (track, trigger) => dialog.open(track, trigger));
+        panel.dataset.rendered = "true";
+      }
+    });
+  });
   document.querySelector("#export-analysis-txt")?.addEventListener("click",()=>download("playlist-analysis.txt",exportAnalysis(state.currentAnalysis,"txt")));
   document.querySelector("#export-analysis-json")?.addEventListener("click",()=>download("playlist-analysis.json",exportAnalysis(state.currentAnalysis,"json"),"application/json"));
   document.querySelector("#clear-library")?.addEventListener("click",()=>{if(confirm("Remove every saved playlist from this browser?")){library.clear();render();}});

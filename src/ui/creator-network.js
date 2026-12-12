@@ -155,11 +155,6 @@ export function createCreatorNetwork(root, options = {}) {
           a.vx = clamp((a.vx + fx * dt) * damping, -maxSpeed, maxSpeed);
           a.vy = clamp((a.vy + fy * dt) * damping, -maxSpeed, maxSpeed);
           a.x += a.vx * dt; a.y += a.vy * dt;
-          const screenPoint = screen(a), margin = Math.max(28, a.radius + 12);
-          if (screenPoint.x < margin) { a.x = (margin - offsetX) / scale; a.vx = Math.abs(a.vx) * .18; }
-          else if (screenPoint.x > width - margin) { a.x = (width - margin - offsetX) / scale; a.vx = -Math.abs(a.vx) * .18; }
-          if (screenPoint.y < margin) { a.y = (margin - offsetY) / scale; a.vy = Math.abs(a.vy) * .18; }
-          else if (screenPoint.y > height - margin) { a.y = (height - margin - offsetY) / scale; a.vy = -Math.abs(a.vy) * .18; }
         }
       }
       edges.forEach(edge => {
@@ -171,6 +166,18 @@ export function createCreatorNetwork(root, options = {}) {
         if (edge.a !== dragging) { a.vx += dx * force * dt; a.vy += dy * force * dt; }
         if (edge.b !== dragging) { b.vx -= dx * force * dt; b.vy -= dy * force * dt; }
       });
+      // Keep the connected cluster's centroid inside the viewport; individual nodes may extend beyond it.
+      if (nodes.length) {
+        const center = nodes.reduce((sum,node)=>({x:sum.x+node.x/nodes.length,y:sum.y+node.y/nodes.length}),{x:0,y:0});
+        const screenCenter = screen(center);
+        const margin = 34;
+        const shiftX = screenCenter.x < margin ? margin-screenCenter.x : screenCenter.x > width-margin ? width-margin-screenCenter.x : 0;
+        const shiftY = screenCenter.y < margin ? margin-screenCenter.y : screenCenter.y > height-margin ? height-margin-screenCenter.y : 0;
+        if (shiftX || shiftY) {
+          const worldShiftX = shiftX / scale, worldShiftY = shiftY / scale;
+          nodes.forEach((node)=>{node.x+=worldShiftX;node.y+=worldShiftY;});
+        }
+      }
     }
     draw();
     animation = requestAnimationFrame(tick);
@@ -220,9 +227,7 @@ export function createCreatorNetwork(root, options = {}) {
     const dx = p.x - pointerStart.x, dy = p.y - pointerStart.y;
     if (Math.hypot(dx, dy) > 4) moved = true;
     if (dragging >= 0) {
-      const margin = Math.max(24, nodes[dragging].radius + 10);
-      const bounded = { x: clamp(p.x, margin, width - margin), y: clamp(p.y, margin, height - margin) };
-      const w = world(bounded); nodes[dragging].x = w.x; nodes[dragging].y = w.y;
+      const w = world(p); nodes[dragging].x = w.x; nodes[dragging].y = w.y;
       nodes[dragging].vx = nodes[dragging].vy = 0; draw();
     } else if (moved) {
       offsetX = pointerStart.offsetX + dx; offsetY = pointerStart.offsetY + dy; draw();

@@ -1,4 +1,3 @@
-import { kugouProvider } from "./playlistout/worker/src/providers/kugou/index.ts";
 import { normalizePlaylistOutKugou } from "./playlistout-kugou-normalizer.js";
 import { fetchPlaylistOutResolved, fetchKugouTrackDetails } from "./playlistout-api-fallback.js";
 
@@ -16,7 +15,8 @@ export async function fetchKugouPlaylist(input, options = {}) {
   if (query.length > 2048) throw new TypeError("The playlist input is too long.");
 
   try {
-    const resolved = await kugouProvider.parse(query, options.auth);
+    const provider = options.provider || (await import("./playlistout/worker/src/providers/kugou/index.ts")).kugouProvider;
+    const resolved = await provider.parse(query, options.auth);
     return normalizePlaylistOutKugou(resolved);
   } catch (error) {
     if (!options.disableResolverFallback && canUseResolverFallback(error)) {

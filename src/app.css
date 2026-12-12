@@ -64,3 +64,13 @@
 .track-id-label{font-size:10px;color:var(--muted)}
 .track-id-value{font-size:12px;overflow-wrap:anywhere}
 @media(max-width:420px){.track-id-result{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Touch-device layout: never reserve desktop sidebar space. */
+@media (hover:none) and (pointer:coarse){
+  .sidebar{display:none!important;width:0!important;padding:0!important;border:0!important}
+  .main-area{margin-left:0!important;width:100%!important;min-width:0}
+  .app-shell{width:100%;min-width:0;overflow-x:clip}
+  .page-content{width:100%;min-width:0}
+  .mobile-nav{display:grid!important}
+}

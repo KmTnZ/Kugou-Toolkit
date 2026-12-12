@@ -11,6 +11,7 @@ import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporter
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
+import { fetchMusicBrainzTags } from "./providers/musicbrainz-client.js";
 
 const settings = createSettingsStore(window.localStorage);
 const temporaryLibraryStorage = new Map();
@@ -25,7 +26,9 @@ const dialog = createTrackDetailDialog({
   loadGenres: async (track) => {
     const known = [...track.genres, ...track.styleEvidence.map((item) => item.label)];
     if (known.length) return known;
-    throw new Error("No genre metadata source is connected. Import tracks with genre metadata to view tags here.");
+    const tags = await fetchMusicBrainzTags(track);
+    if (tags.length) return tags;
+    throw new Error("No matching recording or community tags were found.");
   },
   loadLyrics: async (track) => fetchLyrics(track)
 });

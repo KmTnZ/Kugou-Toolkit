@@ -45,3 +45,12 @@ test("reports artist analysis, genre overlap and listening profile", () => {
   assert.equal(result.genreOverlap[0].sharedGenreCount, 1);
   assert.equal(result.listeningProfile.distinctGenreCount, 2);
 });
+
+test("does not count the same track as both classified and unknown across playlists", () => {
+  const result = analyzeMusicStyles([
+    playlist("A", [{ title: "Repeated", artists: ["Artist"] }], "a"),
+    playlist("B", [{ title: "Repeated", artists: ["Artist"], genres: ["Electronic"] }], "b")
+  ]);
+  assert.equal(result.classifiedTrackCount, 1);
+  assert.equal(result.unknownTrackCount, 0);
+});

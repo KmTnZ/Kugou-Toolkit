@@ -8,6 +8,7 @@ import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
 import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
+import { createCreatorNetwork } from "./ui/creator-network.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
 import { fetchMusicBrainzTags } from "./providers/musicbrainz-client.js";
 
@@ -665,25 +666,18 @@ function artistTrackCollection(playlistItems) {
 }
 function collaborationGraph(playlistItems) {
   const contributors = artistTrackCollection(playlistItems).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,32);
-  const nodes = contributors.map((item,index) => {
-    const angle = index * 2.399963229728653;
-    const radius = 42 + 5.1 * Math.sqrt(index);
-    return { ...item, x: 260 + Math.cos(angle)*radius*2.0, y: 180 + Math.sin(angle)*radius*1.15 };
-  });
   const edges = [];
-  for(let i=0;i<nodes.length;i++) for(let j=i+1;j<nodes.length;j++) {
-    const right = new Set(nodes[j].tracks.map((track)=>track.identifiers?.[0]?.id || track.title+"::"+(track.artists||[]).join("|")));
-    const shared = nodes[i].tracks.filter((track)=>right.has(track.identifiers?.[0]?.id || track.title+"::"+(track.artists||[]).join("|"))).length;
+  for(let i=0;i<contributors.length;i++) for(let j=i+1;j<contributors.length;j++) {
+    const right = new Set(contributors[j].tracks.map((track)=>track.identifiers?.[0]?.id || track.title+"::"+(track.artists||[]).join("|")));
+    const shared = contributors[i].tracks.filter((track)=>right.has(track.identifiers?.[0]?.id || track.title+"::"+(track.artists||[]).join("|"))).length;
     if(shared) edges.push({a:i,b:j,shared});
   }
-  const paths = edges.map((edge,index) => {
-    const a=nodes[edge.a],b=nodes[edge.b],dx=b.x-a.x,dy=b.y-a.y;
-    const distance=Math.max(1,Math.hypot(dx,dy)),bend=((index%5)-2)*Math.min(13,distance*.035);
-    const cx=(a.x+b.x)/2-dy/distance*bend,cy=(a.y+b.y)/2+dx/distance*bend;
-    return '<path class="collab-edge" d="M '+a.x.toFixed(1)+' '+a.y.toFixed(1)+' Q '+cx.toFixed(1)+' '+cy.toFixed(1)+' '+b.x.toFixed(1)+' '+b.y.toFixed(1)+'" opacity="'+Math.min(.72,.22+edge.shared*.12).toFixed(2)+'"><title>'+esc(a.name)+' × '+esc(b.name)+': '+edge.shared+' shared track(s)</title></path>';
-  }).join("");
-  const circles=nodes.map((node,index)=>'<g class="collab-node" data-collab-artist="'+index+'" tabindex="0" role="button" aria-label="Show tracks by '+esc(node.name)+'"><circle cx="'+node.x.toFixed(1)+'" cy="'+node.y.toFixed(1)+'" r="'+Math.min(11,5+Math.sqrt(node.tracks.length))+'"/><text x="'+(node.x+12).toFixed(1)+'" y="'+(node.y+4).toFixed(1)+'">'+esc(node.name)+'</text></g>').join("");
-  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Connections represent tracks credited to multiple artists or producers. Select a node to inspect their tracks.</p></div></div><div class="collab-graph-wrap"><svg class="collab-graph" viewBox="0 0 520 360" role="img" aria-label="Network of credited artists and producers">'+paths+circles+'</svg></div><p class="collab-legend">Top '+nodes.length+' credited creators · '+edges.length+' collaboration links</p></section>';
+  const degrees = contributors.map((_,index)=>edges.filter((edge)=>edge.a===index||edge.b===index).length);
+  const graphData = {
+    nodes: contributors.map((item,index)=>({name:item.name,trackCount:item.tracks.length,degree:degrees[index]})),
+    edges
+  };
+  return '<section class="panel collaboration-panel"><div class="panel-heading"><div><h3>Creator collaboration network</h3><p>Explore the dense web of shared credits. Tap a node to focus its direct connections; drag nodes to rearrange the network.</p></div><span class="network-count">'+contributors.length+' creators · '+edges.length+' links</span></div><div class="creator-network-viewport" id="creator-network" data-network="'+esc(JSON.stringify(graphData))+'"><canvas aria-label="Interactive creator collaboration network" role="img"></canvas></div><p class="collab-legend">Connections represent creators credited on the same tracks. Relationship strength reflects the number of shared tracks.</p></section>';
 }
 function stylesPage() {
   const saved = library.list().map((record)=>record.playlist);
@@ -796,6 +790,15 @@ async function importKugouUrls(raw) {
   if (failed) notify(failed + " playlist(s) could not be connected.", "error");
 }
 function bindEvents() {
+  const networkRoot = document.querySelector("#creator-network");
+  if (networkRoot) {
+    let networkData = { nodes: [], edges: [] };
+    try { networkData = JSON.parse(networkRoot.dataset.network || "{}"); } catch {}
+    createCreatorNetwork(networkRoot, {
+      ...networkData,
+      onNodeClick: (index) => document.querySelector('[data-creator-index="'+index+'"]')?.click()
+    });
+  }
   const urlInput = document.querySelector("#playlist-url-input");
   const connectButton = document.querySelector("#connect-playlist");
   connectButton?.addEventListener("click", () => importKugouUrls(urlInput?.value));
@@ -850,6 +853,7 @@ function bindEvents() {
     try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }
   });
   document.querySelectorAll("[data-creator-index]").forEach((button)=>button.addEventListener("click",()=>{
+    document.querySelector("#creator-network") && document.querySelector("#creator-network").dispatchEvent(new CustomEvent("creator-network-select",{detail:Number(button.dataset.creatorIndex)}));
     const saved=library.list().map((record)=>record.playlist);
     const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[Number(button.dataset.creatorIndex)];
     const slot=document.querySelector("#creator-track-slot");
@@ -857,18 +861,7 @@ function bindEvents() {
     slot.innerHTML='<div class="creator-detail"><div class="panel-heading"><div><h3>'+esc(creator.name)+'</h3><p>'+creator.tracks.length+' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
     renderTrackList(slot.querySelector("#creator-track-list"),{name:creator.name,provider:"library",sourceId:"creator-"+button.dataset.creatorIndex,tracks:creator.tracks},(track,trigger)=>dialog.open(track,trigger));
     slot.querySelector("#close-creator-detail").addEventListener("click",()=>slot.replaceChildren());
-  }));
-  document.querySelectorAll("[data-collab-artist]").forEach((node)=>node.addEventListener("click",()=>{
-    const index=Number(node.dataset.collabArtist), saved=library.list().map((record)=>record.playlist);
-    const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,32)[index];
-    if(!creator)return;
-    const slot=document.querySelector("#creator-track-slot");
-    if(!slot){notify(creator.name+": "+creator.tracks.length+" tracks");return;}
-    slot.innerHTML='<div class="creator-detail"><div class="panel-heading"><div><h3>'+esc(creator.name)+'</h3><p>'+creator.tracks.length+' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
-    renderTrackList(slot.querySelector("#creator-track-list"),{name:creator.name,provider:"library",sourceId:"creator-network-"+index,tracks:creator.tracks},(track,trigger)=>dialog.open(track,trigger));
-    slot.querySelector("#close-creator-detail").addEventListener("click",()=>slot.replaceChildren());
-  }));
-  document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
+  }));  document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
   document.querySelectorAll("[data-membership-index]").forEach((button) => {
     button.addEventListener("click", () => {
       const index = Number(button.dataset.membershipIndex);

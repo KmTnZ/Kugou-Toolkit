@@ -754,8 +754,11 @@ function fitViewportLists() {
   lists.forEach((list) => {
     list.style.height = "auto";
     const rect = list.getBoundingClientRect();
-    const topOccupied = Math.max(0, rect.top);
-    const available = Math.max(0, Math.floor(viewportHeight - topOccupied - bottomReserve));
+    // Convert the element's viewport-relative position to a stable document
+    // position. Scrolling changes rect.top and scrollY by opposite amounts,
+    // so their sum stays constant until the layout itself changes.
+    const layoutTop = Math.max(0, rect.top + window.scrollY);
+    const available = Math.max(0, Math.floor(viewportHeight - layoutTop - bottomReserve));
     list.style.maxHeight = available + "px";
     if (list.scrollHeight > available + 1 && available > 0) {
       list.style.height = available + "px";
@@ -795,10 +798,9 @@ function observeViewportLists() {
   }
   scheduleViewportListFit();
 }
+// List height depends on viewport dimensions and layout position, never scroll position.
 window.addEventListener("resize", scheduleViewportListFit, { passive: true });
-window.addEventListener("scroll", scheduleViewportListFit, { passive: true, capture: true });
 window.visualViewport?.addEventListener("resize", scheduleViewportListFit, { passive: true });
-window.visualViewport?.addEventListener("scroll", scheduleViewportListFit, { passive: true });
 
 function render() {
   const page = state.page;

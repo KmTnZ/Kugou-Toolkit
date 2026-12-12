@@ -21,5 +21,7 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Build browser bundle
+        run: npx --yes esbuild@0.25.0 src/main.js --bundle --format=esm --target=es2022 --outfile=/tmp/kugou-toolkit-app.js
       - name: Run test suite
         run: npm test

@@ -30,11 +30,15 @@ function writeHistory(layer = "page") {
 function restoreHistory(event) {
   const snapshot = event.state?.[HISTORY_MARKER];
   restoringHistory = true;
-  if (snapshot?.layer === "track-dialog") dialog.close("history");
-  if (snapshot?.layer !== "track-dialog" && !dialog.isOpen()) {
-    document.querySelectorAll(".track-list-panel").forEach((panel) => panel.remove());
+  const nextPage = snapshot?.page || "overview";
+  if (dialog.isOpen()) dialog.close("history");
+  if (snapshot?.layer === "track-list" && nextPage === state.page) {
+    // Keep the existing playlist panel in place when returning from a track dialog.
+    restoringHistory = false;
+    return;
   }
-  state.page = snapshot?.page || "overview";
+  document.querySelectorAll(".track-list-panel").forEach((panel) => panel.remove());
+  state.page = nextPage;
   render();
   restoringHistory = false;
 }

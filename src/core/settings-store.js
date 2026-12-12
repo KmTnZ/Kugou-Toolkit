@@ -1,0 +1,48 @@
+const DEFAULT_SETTINGS = Object.freeze({
+  theme: "system",
+  compactMode: false,
+  rememberLibrary: true
+});
+
+export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") {
+  if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
+    throw new TypeError("A storage object with getItem and setItem methods is required.");
+  }
+
+  function get() {
+    const raw = storage.getItem(key);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    try {
+      const saved = JSON.parse(raw);
+      return {
+        theme: ["system", "light", "dark"].includes(saved.theme) ? saved.theme : "system",
+        compactMode: saved.compactMode === true,
+        rememberLibrary: saved.rememberLibrary !== false
+      };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function update(patch) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      throw new TypeError("Settings updates must be an object.");
+    }
+    const next = { ...get(), ...patch };
+    if (!["system", "light", "dark"].includes(next.theme)) {
+      throw new TypeError('Theme must be "system", "light", or "dark".');
+    }
+    if (typeof next.compactMode !== "boolean" || typeof next.rememberLibrary !== "boolean") {
+      throw new TypeError("Boolean settings must be true or false.");
+    }
+    storage.setItem(key, JSON.stringify(next));
+    return next;
+  }
+
+  function reset() {
+    storage.setItem(key, JSON.stringify(DEFAULT_SETTINGS));
+    return { ...DEFAULT_SETTINGS };
+  }
+
+  return Object.freeze({ get, update, reset });
+}

@@ -135,23 +135,25 @@ export function createCreatorNetwork(root, options = {}) {
         const a = nodes[i];
         if (i !== dragging) {
           const silk = motionMode === "silk";
-          let fx = -a.x * (silk ? .0015 : .0022), fy = -a.y * (silk ? .0015 : .0022);
+          let fx = -a.x * (silk ? .00065 : .0022), fy = -a.y * (silk ? .00065 : .0022);
           for (let j = i + 1; j < nodes.length; j++) {
             const b = nodes[j], dx = a.x - b.x, dy = a.y - b.y;
             const distance = Math.max(10, Math.hypot(dx, dy));
-            const force = (silk ? 150 : 210) / (distance * distance);
+            const force = (silk ? 72 : 210) / (distance * distance);
             let pushX = dx * force, pushY = dy * force;
             if (distance < 78) {
-              const collision = (78 - distance) * (silk ? .0012 : .002);
+              const collision = (78 - distance) * (silk ? .00055 : .002);
               pushX += dx / distance * collision;
               pushY += dy / distance * collision;
             }
             fx += pushX; fy += pushY;
             if (j !== dragging) { b.vx -= pushX * dt; b.vy -= pushY * dt; }
           }
-          const damping = silk ? .965 : .91;
-          a.vx = clamp((a.vx + fx * dt) * damping, -5, 5);
-          a.vy = clamp((a.vy + fy * dt) * damping, -5, 5);
+          // Silk is deliberately overdamped: it glides into place instead of storing spring energy.
+          const damping = silk ? .72 : .91;
+          const maxSpeed = silk ? 1.15 : 5;
+          a.vx = clamp((a.vx + fx * dt) * damping, -maxSpeed, maxSpeed);
+          a.vy = clamp((a.vy + fy * dt) * damping, -maxSpeed, maxSpeed);
           a.x += a.vx * dt; a.y += a.vy * dt;
           const screenPoint = screen(a), margin = Math.max(28, a.radius + 12);
           if (screenPoint.x < margin) { a.x = (margin - offsetX) / scale; a.vx = Math.abs(a.vx) * .18; }
@@ -165,7 +167,7 @@ export function createCreatorNetwork(root, options = {}) {
         if (!a || !b) return;
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
         const target = 105 - Math.min(35, (edge.shared || 1) * 5);
-        const force = (d - target) * (motionMode === "silk" ? .00022 : .0008);
+        const force = (d - target) * (motionMode === "silk" ? .000055 : .0008);
         if (edge.a !== dragging) { a.vx += dx * force * dt; a.vy += dy * force * dt; }
         if (edge.b !== dragging) { b.vx -= dx * force * dt; b.vy -= dy * force * dt; }
       });
@@ -292,7 +294,11 @@ export function createCreatorNetwork(root, options = {}) {
       offsetY = height / 2 - point.y * scale;
       draw();
     },
-    setMotionMode(mode) { motionMode = mode === "silk" ? "silk" : "elastic"; },
+    setMotionMode(mode) {
+      motionMode = mode === "silk" ? "silk" : "elastic";
+      nodes.forEach((node) => { node.vx = 0; node.vy = 0; });
+      draw();
+    },
     destroy() {
       destroyed = true; cancelAnimationFrame(animation); observer?.disconnect(); detailObserver?.disconnect();
       window.removeEventListener("resize", resize);

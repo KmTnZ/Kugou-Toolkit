@@ -78,6 +78,20 @@ test("reports resolver rate limits with a useful message", async () => {
   );
 });
 
+test("times out when the resolver does not return a response body", async () => {
+  await assert.rejects(
+    fetchKugouPlaylist("https://t1.kugou.com/example", {
+      timeoutMs: 5,
+      fetch: async (_url, options) => new Promise((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          reject(new DOMException("The request was aborted", "AbortError"));
+        }, { once: true });
+      })
+    }),
+    /timed out/
+  );
+});
+
 test("loads Kugou song metadata using the track hash ID", async () => {
   let requestedUrl;
   const details = await fetchKugouTrackDetails({

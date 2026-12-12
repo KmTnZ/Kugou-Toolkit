@@ -809,6 +809,16 @@ async function importKugouUrls(raw) {
   if (failed) notify(failed + " playlist(s) could not be connected.", "error");
 }
 let activeCreatorNetwork = null;
+let activeCreatorGroupIndex = -1;
+function updateCreatorDetail(creatorIndex) {
+  const saved = library.list().map((record) => record.playlist);
+  const creator = artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[creatorIndex];
+  const slot = document.querySelector("#creator-track-slot");
+  if (!creator || !slot) return;
+  slot.innerHTML = '<div class="creator-detail"><div class="panel-heading"><div><h3>' + esc(creator.name) + '</h3><p>' + creator.tracks.length + ' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
+  renderTrackList(slot.querySelector("#creator-track-list"), { name: creator.name, provider: "library", sourceId: "creator-" + creatorIndex, tracks: creator.tracks }, (track, trigger) => dialog.open(track, trigger));
+  slot.querySelector("#close-creator-detail").addEventListener("click", () => slot.replaceChildren());
+}
 function bindEvents() {
   activeCreatorNetwork?.destroy();
   activeCreatorNetwork = null;
@@ -818,7 +828,10 @@ function bindEvents() {
     try { networkData = JSON.parse(networkRoot.dataset.network || "{}"); } catch {}
     const groupSelect = networkRoot.querySelector("[data-network-group]");
     const createGroupView = (groupIndex) => {
+      if (groupIndex === activeCreatorGroupIndex && activeCreatorNetwork) return;
       activeCreatorNetwork?.destroy();
+      activeCreatorNetwork = null;
+      activeCreatorGroupIndex = groupIndex;
       const members = networkData.groups?.[groupIndex] || [];
       const localByGlobal = new Map(members.map((globalIndex,localIndex)=>[globalIndex,localIndex]));
       const nodes = members.map((globalIndex)=>networkData.nodes[globalIndex]);
@@ -829,7 +842,7 @@ function bindEvents() {
         onNodeClick: (localIndex) => {
           const globalIndex = members[localIndex];
           const slot = document.querySelector("#creator-track-slot");
-          if (slot?.querySelector(".creator-detail")) document.querySelector('[data-creator-index="'+globalIndex+'"]')?.click();
+          if (slot?.querySelector(".creator-detail")) updateCreatorDetail(globalIndex);
         }
       });
       activeCreatorNetwork.globalToLocal = localByGlobal;
@@ -893,21 +906,22 @@ function bindEvents() {
     try { state.currentAnalysis=analyzePlaylists(selected); render(); } catch(error) { notify(error.message,"error"); }
   });
   document.querySelectorAll("[data-creator-index]").forEach((button)=>button.addEventListener("click",()=>{
-    const networkRoot=document.querySelector("#creator-network");
-    const creatorIndex=Number(button.dataset.creatorIndex);
-    if(networkRoot){
-      const graph=JSON.parse(networkRoot.dataset.network||"{}");
-      const groupIndex=(graph.groups||[]).findIndex((members)=>members.includes(creatorIndex));
-      const selector=networkRoot.querySelector("[data-network-group]");
-      if(groupIndex>=0&&selector){const groupChanged=Number(selector.value)!==groupIndex;if(groupChanged){selector.value=String(groupIndex);selector.dispatchEvent(new Event("change"));}const localIndex=graph.groups[groupIndex].indexOf(creatorIndex);activeCreatorNetwork?.selectNode(localIndex);}
+    const creatorIndex = Number(button.dataset.creatorIndex);
+    const networkRoot = document.querySelector("#creator-network");
+    if (networkRoot) {
+      const graph = JSON.parse(networkRoot.dataset.network || "{}");
+      const groupIndex = (graph.groups || []).findIndex((members) => members.includes(creatorIndex));
+      const selector = networkRoot.querySelector("[data-network-group]");
+      if (groupIndex >= 0 && selector) {
+        if (Number(selector.value) !== groupIndex) {
+          selector.value = String(groupIndex);
+          selector.dispatchEvent(new Event("change"));
+        }
+        const localIndex = graph.groups[groupIndex].indexOf(creatorIndex);
+        activeCreatorNetwork?.selectNode(localIndex);
+      }
     }
-    const saved=library.list().map((record)=>record.playlist);
-    const creator=artistTrackCollection(saved).sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40)[Number(button.dataset.creatorIndex)];
-    const slot=document.querySelector("#creator-track-slot");
-    if(!creator||!slot)return;
-    slot.innerHTML='<div class="creator-detail"><div class="panel-heading"><div><h3>'+esc(creator.name)+'</h3><p>'+creator.tracks.length+' credited tracks</p></div><button class="icon-button" id="close-creator-detail" aria-label="Close creator tracks">×</button></div><div id="creator-track-list"></div></div>';
-    renderTrackList(slot.querySelector("#creator-track-list"),{name:creator.name,provider:"library",sourceId:"creator-"+button.dataset.creatorIndex,tracks:creator.tracks},(track,trigger)=>dialog.open(track,trigger));
-    slot.querySelector("#close-creator-detail").addEventListener("click",()=>slot.replaceChildren());
+    updateCreatorDetail(creatorIndex);
   }));
   document.querySelectorAll("[data-open-playlist]").forEach((button)=>button.addEventListener("click",()=>showTracks(playlists()[Number(button.dataset.openPlaylist)],document.querySelector("#playlist-detail-slot"))));
   document.querySelectorAll("[data-membership-index]").forEach((button) => {

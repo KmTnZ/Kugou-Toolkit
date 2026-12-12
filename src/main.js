@@ -19,7 +19,7 @@ const libraryStorage = {
   setItem(key, value) { if (settings.get().rememberLibrary) window.localStorage.setItem(key, value); else temporaryLibraryStorage.set(key, value); }
 };
 const library = createLibraryStore(libraryStorage);
-const state = { page: "overview", imported: [], selectedIds: [], analysisSelectedIds: [], analysisPlaylists: [], currentAnalysis: null, importing: false, importInput: "", importStatus: [] };
+const state = { page: "overview", imported: [], selectedIds: [], analysisSelectedIds: [], analysisSelectionInitialized: false, analysisPlaylists: [], currentAnalysis: null, importing: false, importInput: "", importStatus: [] };
 const HISTORY_MARKER = "__kugouToolkit";
 let restoringHistory = false;
 function writeHistory(layer = "page") {
@@ -693,7 +693,7 @@ function collaborationGraph(playlistItems) {
 function analysisPage() {
   const items = playlists();
   const idFor = (item, index) => item.sourceId || "index-" + index;
-  if (!state.analysisSelectedIds.length) state.analysisSelectedIds = items.map(idFor);
+  if (!state.analysisSelectionInitialized) { state.analysisSelectedIds = items.map(idFor); state.analysisSelectionInitialized = true; }
   state.analysisSelectedIds = state.analysisSelectedIds.filter((id) => items.some((item,index) => idFor(item,index) === id));
   const selected = items.filter((item,index) => state.analysisSelectedIds.includes(idFor(item,index)));
   state.analysisPlaylists = selected;

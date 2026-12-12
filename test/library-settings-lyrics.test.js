@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createLibraryStore } from "../src/core/library-store.js";
+import { createSettingsStore } from "../src/core/settings-store.js";
+import { parseLrc, shiftLrc, stringifyLrc } from "../src/lyrics/lrc.js";
+
+function memoryStorage() {
+  const values = new Map();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value)
+  };
+}
+
+test("library store persists playlists and supports duplicate checks and removal", () => {
+  const store = createLibraryStore(memoryStorage());
+  const playlist = { name: "Saved", sourceId: "saved-1", tracks: [{ title: "Track", artists: ["Artist"] }] };
+  assert.equal(store.add(playlist).added, true);
+  assert.equal(store.add(playlist).duplicate, true);
+  assert.equal(store.list().length, 1);
+  assert.equal(store.remove("saved-1"), true);
+  assert.equal(store.list().length, 0);
+});
+
+test("settings store validates and persists supported preferences", () => {
+  const store = createSettingsStore(memoryStorage());
+  assert.equal(store.get().theme, "system");
+  assert.equal(store.update({ theme: "dark" }).theme, "dark");
+  assert.throws(() => store.update({ theme: "neon" }), /Theme/);
+  assert.equal(store.reset().theme, "system");
+});
+
+test("parses LRC metadata and timestamped lines", () => {
+  const parsed = parseLrc("[ti:Example]\n[ar:Artist]\n[00:02.50]Second\n[00:01.00]First");
+  assert.equal(parsed.metadata.ti, "Example");
+  assert.equal(parsed.lines[0].text, "First");
+  assert.equal(parsed.lines[0].timeMs, 1000);
+});
+
+test("shifts and serializes LRC timestamps", () => {
+  const parsed = parseLrc("[00:01.00]First");
+  const shifted = shiftLrc(parsed, 1500);
+  assert.equal(shifted.lines[0].timeMs, 2500);
+  assert.match(stringifyLrc(shifted), /\[00:02\.50\]First/);
+});

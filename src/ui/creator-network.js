@@ -131,13 +131,16 @@ export function createCreatorNetwork(root, options = {}) {
           let fx = -a.x * .0022, fy = -a.y * .0022;
           for (let j = i + 1; j < nodes.length; j++) {
             const b = nodes[j], dx = a.x - b.x, dy = a.y - b.y;
-            const d2 = Math.max(100, dx * dx + dy * dy);
-            const force = 210 / d2;
-            fx += dx * force; fy += dy * force;
-            if (Math.sqrt(d2) < 78) {
-              const push = (78 - Math.sqrt(d2)) * .002;
-              fx += dx * push; fy += dy * push;
+            const distance = Math.max(10, Math.hypot(dx, dy));
+            const force = 210 / (distance * distance);
+            let pushX = dx * force, pushY = dy * force;
+            if (distance < 78) {
+              const collision = (78 - distance) * .002;
+              pushX += dx / distance * collision;
+              pushY += dy / distance * collision;
             }
+            fx += pushX; fy += pushY;
+            if (j !== dragging) { b.vx -= pushX * dt; b.vy -= pushY * dt; }
           }
           a.vx = (a.vx + fx * dt) * .91;
           a.vy = (a.vy + fy * dt) * .91;

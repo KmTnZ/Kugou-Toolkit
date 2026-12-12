@@ -124,199 +124,473 @@ function analyzer() {
     '<div id="playlist-detail-slot"></div><div id="analysis-result-slot">' + (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : "") + '</div>';
 }
 function vennMarkup(result) {
-  const names = result.playlists.map((item)=>item.name);
-  const ids = result.playlists.map((item)=>item.id);
-  const projected = result.vennGroups.map((group)=>({
-    playlistIds:group.playlistIds.filter((id)=>ids.slice(0,3).includes(id)),
-    trackCount:group.trackCount
+  const names = result.playlists.map((item) => item.name);
+  const ids = result.playlists.map((item) => item.id);
+  const visibleIds = ids.slice(0, 3);
+  const projected = result.vennGroups.map((group) => ({
+    playlistIds: group.playlistIds.filter((id) => visibleIds.includes(id)),
+    trackCount: group.trackCount
   }));
-  const summary = [...new Map(projected.map((group)=>{
-    const key=group.playlistIds.slice().sort().join("|");
-    return [key,{playlistIds:group.playlistIds,trackCount:0}];
-  })).values()];
-  summary.forEach((item)=>{
-    item.trackCount=projected.filter((group)=>group.playlistIds.slice().sort().join("|")===item.playlistIds.slice().sort().join("|")).reduce((sum,group)=>sum+group.trackCount,0);
+  const summaryMap = new Map();
+  projected.forEach((group) => {
+    const key = group.playlistIds.slice().sort().join("|");
+    if (!summaryMap.has(key)) summaryMap.set(key, { playlistIds: group.playlistIds, trackCount: 0 });
+    summaryMap.get(key).trackCount += group.trackCount;
   });
-  const config={ids:ids.slice(0,3),names:names.slice(0,3),groups:summary.filter((group)=>group.trackCount>0),total:result.totalUniqueTrackCount};
-  const payload=esc(JSON.stringify(config));
-  return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Explore exact membership regions · Drag to move · Wheel or pinch to zoom</p></div></div><div class="venn-canvas-shell" data-venn-config="'+payload+'"><div class="venn-canvas-toolbar"><button class="mini-button" type="button" data-venn-grid aria-pressed="false">Show grid</button><span class="venn-zoom-level" aria-live="polite">100%</span><button class="mini-button" type="button" data-venn-reset>Reset view</button><button class="button button-primary" type="button" data-venn-view hidden>View details</button></div><div class="venn-canvas-viewport"><canvas class="venn-canvas" aria-label="Interactive playlist overlap diagram. Select a region to highlight its tracks." role="img"></canvas></div><div class="venn-detail-panel" hidden></div></div><p class="venn-note">Numbers appear only for the selected region. Empty intersections are not displayed.</p></section>';
+  const config = {
+    ids: visibleIds,
+    names: names.slice(0, 3),
+    groups: [...summaryMap.values()].filter((group) => group.trackCount > 0)
+  };
+  return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Drag to pan · Wheel or pinch to zoom · Select a region to inspect its tracks</p></div></div>' +
+    '<div class="venn-canvas-shell" data-venn-config="' + esc(JSON.stringify(config)) + '">' +
+      '<div class="venn-canvas-viewport">' +
+        '<canvas class="venn-canvas" aria-label="Interactive playlist overlap diagram. Select a region to highlight its tracks." role="img"></canvas>' +
+        '<div class="venn-canvas-toolbar" role="toolbar" aria-label="Diagram controls">' +
+          '<button class="venn-icon-button" type="button" data-venn-grid aria-pressed="false" aria-label="Show grid" title="Show grid"><span aria-hidden="true">▦</span></button>' +
+          '<button class="venn-icon-button" type="button" data-venn-zoom-out aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>' +
+          '<span class="venn-zoom-level" aria-live="polite">100%</span>' +
+          '<button class="venn-icon-button" type="button" data-venn-zoom-in aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">＋</span></button>' +
+          '<button class="venn-icon-button" type="button" data-venn-reset aria-label="Reset view" title="Reset view"><span aria-hidden="true">↺</span></button>' +
+          '<button class="venn-icon-button venn-view-button" type="button" data-venn-view hidden aria-label="View selected tracks" title="View selected tracks"><span aria-hidden="true">↗</span></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="venn-detail-panel" hidden></div>' +
+    '</div><p class="venn-note">Only non-empty regions are selectable. The selected region is highlighted and its count remains visible.</p></section>';
 }
 
 function initVennCanvas(analysis) {
-  const shell=document.querySelector(".venn-canvas-shell");
-  if(!shell||!analysis)return;
-  const canvas=shell.querySelector("canvas"),ctx=canvas.getContext("2d");
-  const viewport=shell.querySelector(".venn-canvas-viewport");
-  const gridButton=shell.querySelector("[data-venn-grid]");
-  const resetButton=shell.querySelector("[data-venn-reset]");
-  const viewButton=shell.querySelector("[data-venn-view]");
-  const detail=shell.querySelector(".venn-detail-panel");
-  const config=JSON.parse(shell.dataset.vennConfig);
-  const ids=config.ids;
-  const groups=config.groups;
-  const names=config.names;
-  const circles=(()=>{
-    const subset=(member,container)=>analysis.vennGroups.filter(g=>g.playlistIds.includes(member)&&!g.playlistIds.includes(container)).reduce((sum,g)=>sum+g.trackCount,0)===0;
-    if(ids.length===3&&subset(ids[0],ids[1]))return [
-      {id:ids[0],x:305,y:300,r:145,name:names[0],color:"#9b86ff"},
-      {id:ids[1],x:390,y:300,r:250,name:names[1],color:"#ffb779"},
-      {id:ids[2],x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
+  const shell = document.querySelector(".venn-canvas-shell");
+  if (!shell || !analysis) return;
+  const canvas = shell.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const viewport = shell.querySelector(".venn-canvas-viewport");
+  const gridButton = shell.querySelector("[data-venn-grid]");
+  const resetButton = shell.querySelector("[data-venn-reset]");
+  const zoomInButton = shell.querySelector("[data-venn-zoom-in]");
+  const zoomOutButton = shell.querySelector("[data-venn-zoom-out]");
+  const viewButton = shell.querySelector("[data-venn-view]");
+  const detail = shell.querySelector(".venn-detail-panel");
+  const config = JSON.parse(shell.dataset.vennConfig);
+  const ids = config.ids;
+  const groups = config.groups;
+  const names = config.names;
+  const world = { w: 800, h: 600 };
+  const circles = (() => {
+    const subset = (member, container) => analysis.vennGroups
+      .filter((group) => group.playlistIds.includes(member) && !group.playlistIds.includes(container))
+      .reduce((sum, group) => sum + group.trackCount, 0) === 0;
+    if (ids.length === 3 && subset(ids[0], ids[1])) return [
+      { id: ids[0], x: 305, y: 300, r: 145, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 390, y: 300, r: 250, name: names[1], color: "#ffb779" },
+      { id: ids[2], x: 520, y: 300, r: 185, name: names[2], color: "#66d8c1" }
     ];
-    if(ids.length===3&&subset(ids[1],ids[0]))return [
-      {id:ids[0],x:390,y:300,r:250,name:names[0],color:"#9b86ff"},
-      {id:ids[1],x:305,y:300,r:145,name:names[1],color:"#ffb779"},
-      {id:ids[2],x:520,y:300,r:185,name:names[2],color:"#66d8c1"}
+    if (ids.length === 3 && subset(ids[1], ids[0])) return [
+      { id: ids[0], x: 390, y: 300, r: 250, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 305, y: 300, r: 145, name: names[1], color: "#ffb779" },
+      { id: ids[2], x: 520, y: 300, r: 185, name: names[2], color: "#66d8c1" }
     ];
-    if(ids.length===3&&subset(ids[0],ids[2]))return [
-      {id:ids[0],x:400,y:300,r:145,name:names[0],color:"#9b86ff"},
-      {id:ids[1],x:300,y:300,r:185,name:names[1],color:"#ffb779"},
-      {id:ids[2],x:400,y:300,r:250,name:names[2],color:"#66d8c1"}
+    if (ids.length === 3 && subset(ids[0], ids[2])) return [
+      { id: ids[0], x: 400, y: 300, r: 145, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 300, y: 300, r: 185, name: names[1], color: "#ffb779" },
+      { id: ids[2], x: 400, y: 300, r: 250, name: names[2], color: "#66d8c1" }
     ];
     return [
-      {id:ids[0],x:300,y:250,r:205,name:names[0],color:"#9b86ff"},
-      {id:ids[1],x:500,y:250,r:205,name:names[1],color:"#ffb779"},
-      {id:ids[2],x:400,y:390,r:205,name:names[2],color:"#66d8c1"}
+      { id: ids[0], x: 300, y: 250, r: 205, name: names[0], color: "#9b86ff" },
+      { id: ids[1], x: 500, y: 250, r: 205, name: names[1], color: "#ffb779" },
+      { id: ids[2], x: 400, y: 390, r: 205, name: names[2], color: "#66d8c1" }
     ];
   })();
-  let scale=1,tx=0,ty=0,grid=false,selected=null,anim=null,raf=0,highlightCanvas=null;
-  const pointers=new Map();
-  let gesture=null;
-  const world={w:800,h:600};
-  const membershipAt=(x,y)=>circles.slice(0,ids.length).filter(c=>(x-c.x)**2+(y-c.y)**2<c.r*c.r).map(c=>c.id);
-  const groupFor=(members)=>groups.find(g=>g.playlistIds.length===members.length&&g.playlistIds.every(id=>members.includes(names[ids.indexOf(id)])));
-  const regionKey=(members)=>members.slice().sort().join("|");
-  const matchingGroup=(members)=>groups.find(g=>g.playlistIds.slice().sort().join("|")===regionKey(members));
-  const screenToWorld=(x,y)=>({x:(x-tx)/scale,y:(y-ty)/scale});
-  const resize=()=>{
-    const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
-    const fit=Math.min(rect.width/world.w,rect.height/world.h);
-    scale=fit;tx=(rect.width-world.w*scale)/2;ty=(rect.height-world.h*scale)/2;
+
+  let scale = 1;
+  let fitScale = 1;
+  let minScale = 0.5;
+  let maxScale = 6;
+  let tx = 0;
+  let ty = 0;
+  let grid = false;
+  let selected = null;
+  let highlightCanvas = null;
+  let animation = null;
+  let animationFrame = 0;
+  let lastLabelPosition = null;
+  const pointers = new Map();
+  let gesture = null;
+
+  const regionKey = (members) => members.slice().sort().join("|");
+  const membershipAt = (x, y) => circles.filter((circle) =>
+    (x - circle.x) ** 2 + (y - circle.y) ** 2 <= circle.r ** 2
+  ).map((circle) => circle.id);
+  const matchingGroup = (members) => groups.find((group) =>
+    regionKey(group.playlistIds) === regionKey(members)
+  );
+  const screenToWorld = (x, y) => ({ x: (x - tx) / scale, y: (y - ty) / scale });
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  const clampPan = () => {
+    const rect = viewport.getBoundingClientRect();
+    const visible = 44;
+    const contentWidth = world.w * scale;
+    const contentHeight = world.h * scale;
+    if (contentWidth <= rect.width) tx = (rect.width - contentWidth) / 2;
+    else tx = clamp(tx, rect.width - visible - contentWidth, visible - contentWidth);
+    if (contentHeight <= rect.height) ty = (rect.height - contentHeight) / 2;
+    else ty = clamp(ty, rect.height - visible - contentHeight, visible - contentHeight);
+  };
+
+  const setZoom = (nextScale, anchorX, anchorY) => {
+    const rect = viewport.getBoundingClientRect();
+    const x = Number.isFinite(anchorX) ? anchorX : rect.width / 2;
+    const y = Number.isFinite(anchorY) ? anchorY : rect.height / 2;
+    const next = clamp(nextScale, minScale, maxScale);
+    const ratio = next / scale;
+    tx = x - (x - tx) * ratio;
+    ty = y - (y - ty) * ratio;
+    scale = next;
+    clampPan();
     draw();
   };
-  const buildHighlight=(members)=>{
-    const layer=document.createElement("canvas");layer.width=world.w;layer.height=world.h;
-    const layerCtx=layer.getContext("2d"),image=layerCtx.createImageData(world.w,world.h);
-    const wanted=regionKey(members);
-    for(let y=0;y<world.h;y++)for(let x=0;x<world.w;x++){
-      const hit=membershipAt(x+.5,y+.5);
-      if(regionKey(hit)===wanted){const offset=(y*world.w+x)*4;image.data[offset]=190;image.data[offset+1]=177;image.data[offset+2]=255;image.data[offset+3]=105;}
+
+  const buildHighlight = (members) => {
+    const layer = document.createElement("canvas");
+    layer.width = world.w;
+    layer.height = world.h;
+    const layerCtx = layer.getContext("2d");
+    const image = layerCtx.createImageData(world.w, world.h);
+    const wanted = regionKey(members);
+    for (let y = 0; y < world.h; y++) {
+      for (let x = 0; x < world.w; x++) {
+        if (regionKey(membershipAt(x + 0.5, y + 0.5)) !== wanted) continue;
+        const offset = (y * world.w + x) * 4;
+        image.data[offset] = 190;
+        image.data[offset + 1] = 177;
+        image.data[offset + 2] = 255;
+        image.data[offset + 3] = 118;
+      }
     }
-    layerCtx.putImageData(image,0,0);return layer;
+    layerCtx.putImageData(image, 0, 0);
+    return layer;
   };
-  const bestLabelPosition=(members)=>{
-    let best=null,bestScore=-1;
-    for(let y=55;y<555;y+=7)for(let x=55;x<745;x+=7){
-      const hit=membershipAt(x,y);
-      if(regionKey(hit)!==regionKey(members))continue;
-      const clearance=Math.min(...circles.slice(0,ids.length).map(c=>Math.abs(Math.hypot(x-c.x,y-c.y)-c.r)));
-      if(clearance>bestScore){bestScore=clearance;best={x,y};}
+
+  const findVisibleLabelPosition = (members) => {
+    const rect = viewport.getBoundingClientRect();
+    const margin = 28;
+    const center = { x: rect.width / 2, y: rect.height / 2 };
+    const wanted = regionKey(members);
+    let best = null;
+    let bestScore = -Infinity;
+    for (let sy = margin + 10; sy <= rect.height - margin - 10; sy += 7) {
+      for (let sx = margin + 18; sx <= rect.width - margin - 18; sx += 7) {
+        const point = screenToWorld(sx, sy);
+        if (regionKey(membershipAt(point.x, point.y)) !== wanted) continue;
+        const clearance = Math.min(...circles.map((circle) =>
+          Math.abs(Math.hypot(point.x - circle.x, point.y - circle.y) - circle.r) * scale
+        ));
+        const centerPenalty = Math.hypot(sx - center.x, sy - center.y) * 0.055;
+        const score = clearance - centerPenalty;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x: sx, y: sy };
+        }
+      }
     }
-    return best||{x:400,y:300};
+    if (best) return best;
+
+    // If the selected region is outside the visible crop, keep its count inside the viewport.
+    const regionPoint = selected?.worldLabel || { x: 400, y: 300 };
+    const projected = { x: tx + regionPoint.x * scale, y: ty + regionPoint.y * scale };
+    return {
+      x: clamp(projected.x, margin + 16, Math.max(margin + 16, rect.width - margin - 16)),
+      y: clamp(projected.y, margin + 12, Math.max(margin + 12, rect.height - margin - 12))
+    };
   };
-  const draw=()=>{
-    if(!ctx)return;
-    const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
-    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,rect.width,rect.height);
-    ctx.save();ctx.translate(tx,ty);ctx.scale(scale,scale);
-    if(grid){
-      ctx.strokeStyle="rgba(150,160,185,.12)";ctx.lineWidth=1/scale;
-      for(let x=0;x<=world.w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}
-      for(let y=0;y<=world.h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
+
+  const findWorldLabelPosition = (members) => {
+    let best = null;
+    let bestClearance = -Infinity;
+    for (let y = 35; y < world.h - 35; y += 4) {
+      for (let x = 35; x < world.w - 35; x += 4) {
+        if (regionKey(membershipAt(x, y)) !== regionKey(members)) continue;
+        const clearance = Math.min(...circles.map((circle) =>
+          Math.abs(Math.hypot(x - circle.x, y - circle.y) - circle.r)
+        ));
+        if (clearance > bestClearance) {
+          bestClearance = clearance;
+          best = { x, y };
+        }
+      }
     }
-    circles.slice(0,ids.length).forEach((c)=>{
-      ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
-      ctx.fillStyle=c.color;ctx.globalAlpha=.12;ctx.fill();ctx.globalAlpha=1;
-    });
-    if(selected&&highlightCanvas)ctx.drawImage(highlightCanvas,0,0);
-    circles.slice(0,ids.length).forEach((c)=>{
-      ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
-      ctx.strokeStyle=c.color;ctx.lineWidth=2/scale;ctx.stroke();
-    });
-    ctx.font=(13/scale)+"px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-    circles.slice(0,ids.length).forEach((c)=>{
-      const angle=-Math.PI/2, x=c.x+Math.cos(angle)*(c.r+23), y=c.y+Math.sin(angle)*(c.r+23);
-      ctx.lineWidth=4/scale;ctx.strokeStyle=getComputedStyle(shell).getPropertyValue("--surface")||"#191b28";ctx.strokeText(c.name,x,y);
-      ctx.fillStyle="#f4f3ff";ctx.fillText(c.name,x,y);
-    });
-    if(selected){
-      const c=selected.members;
-      const start=selected.start,end=selected.end;
-      const ease=(t)=>.5-.5*Math.cos(Math.PI*t);
-      const t=Math.min(1,(performance.now()-start)/360),e=ease(t);
-      const p={x:anim.from.x+(anim.to.x-anim.from.x)*e,y:anim.from.y+(anim.to.y-anim.from.y)*e};
-      ctx.font=(16/scale)+"px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.lineWidth=5/scale;ctx.strokeStyle="#141622";ctx.strokeText(String(selected.group.trackCount),p.x,p.y);
-      ctx.fillStyle="#ffffff";ctx.fillText(String(selected.group.trackCount),p.x,p.y);
-      if(t<1)raf=requestAnimationFrame(draw);
+    return best || { x: 400, y: 300 };
+  };
+
+  const drawGrid = () => {
+    if (!grid) return;
+    ctx.strokeStyle = "rgba(150,160,185,.12)";
+    ctx.lineWidth = 1 / scale;
+    for (let x = 0; x <= world.w; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.h); ctx.stroke();
     }
+    for (let y = 0; y <= world.h; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.w, y); ctx.stroke();
+    }
+  };
+
+  const drawSetLabels = (rect, dpr) => {
+    const occupied = [];
+    ctx.font = "600 13px system-ui,sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    circles.forEach((circle) => {
+      const candidates = [
+        { x: circle.x, y: circle.y - circle.r - 22 },
+        { x: circle.x + circle.r + 30, y: circle.y },
+        { x: circle.x, y: circle.y + circle.r + 22 },
+        { x: circle.x - circle.r - 30, y: circle.y }
+      ];
+      const width = ctx.measureText(circle.name).width + 14;
+      let chosen = null;
+      for (const point of candidates) {
+        const x = tx + point.x * scale;
+        const y = ty + point.y * scale;
+        if (x < width / 2 + 8 || x > rect.width - width / 2 - 8 || y < 18 || y > rect.height - 18) continue;
+        if (occupied.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - y) < 20)) continue;
+        chosen = { x, y };
+        break;
+      }
+      if (!chosen) {
+        const projected = { x: tx + circle.x * scale, y: ty + (circle.y - circle.r) * scale - 20 };
+        chosen = {
+          x: clamp(projected.x, width / 2 + 8, Math.max(width / 2 + 8, rect.width - width / 2 - 8)),
+          y: clamp(projected.y, 18, Math.max(18, rect.height - 18))
+        };
+      }
+      occupied.push({ x: chosen.x, y: chosen.y, w: width });
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = getComputedStyle(shell).getPropertyValue("--surface") || "#191b28";
+      ctx.strokeText(circle.name, chosen.x, chosen.y);
+      ctx.fillStyle = "#f4f3ff";
+      ctx.fillText(circle.name, chosen.x, chosen.y);
+    });
+  };
+
+  const draw = () => {
+    if (!ctx) return;
+    const rect = viewport.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.scale(scale, scale);
+    drawGrid();
+    circles.forEach((circle) => {
+      ctx.beginPath();
+      ctx.arc(circle.x, circle.y, circle.r, 0, Math.PI * 2);
+      ctx.fillStyle = circle.color;
+      ctx.globalAlpha = 0.12;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    if (selected && highlightCanvas) ctx.drawImage(highlightCanvas, 0, 0);
+    circles.forEach((circle) => {
+      ctx.beginPath();
+      ctx.arc(circle.x, circle.y, circle.r, 0, Math.PI * 2);
+      ctx.strokeStyle = circle.color;
+      ctx.lineWidth = 2 / scale;
+      ctx.stroke();
+    });
     ctx.restore();
-    shell.querySelector(".venn-zoom-level").textContent=Math.round(scale/(Math.min(rect.width/world.w,rect.height/world.h))*100)+"%";
-  };
-  const selectAt=(x,y)=>{
-    const point=screenToWorld(x,y),members=membershipAt(point.x,point.y);
-    const group=matchingGroup(members);
-    if(!group){selected=null;highlightCanvas=null;viewButton.hidden=true;detail.hidden=true;draw();return;}
-    if(selected&&selected.group.playlistIds.join("|")===group.playlistIds.join("|")){
-      selected=null;highlightCanvas=null;viewButton.hidden=true;detail.hidden=true;draw();return;
+
+    drawSetLabels(rect, dpr);
+    if (selected) {
+      const target = findVisibleLabelPosition(selected.members);
+      const now = performance.now();
+      const elapsed = animation ? Math.min(1, (now - animation.started) / 420) : 1;
+      const eased = 0.5 - 0.5 * Math.cos(Math.PI * elapsed);
+      const from = animation?.from || target;
+      const position = {
+        x: from.x + (target.x - from.x) * eased,
+        y: from.y + (target.y - from.y) * eased
+      };
+      lastLabelPosition = position;
+      ctx.font = "700 16px system-ui,sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "rgba(18,20,32,.96)";
+      ctx.strokeText(String(selected.group.trackCount), position.x, position.y);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(String(selected.group.trackCount), position.x, position.y);
+      if (elapsed < 1) animationFrame = requestAnimationFrame(draw);
+      else animation = null;
     }
-    const target=bestLabelPosition(members);
-    selected={group,members,start:performance.now(),end:performance.now()+360};
-    highlightCanvas=buildHighlight(members);
-    anim={from:point,to:target};
-    viewButton.hidden=false;detail.hidden=true;draw();
+    shell.querySelector(".venn-zoom-level").textContent = Math.round(scale / fitScale * 100) + "%";
   };
-  canvas.addEventListener("wheel",(event)=>{
-    event.preventDefault();const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
-    const factor=Math.exp(-event.deltaY*.0012),next=Math.max(.45,Math.min(5,scale*factor));
-    const ratio=next/scale;tx=x-(x-tx)*ratio;ty=y-(y-ty)*ratio;scale=next;draw();
-  },{passive:false});
-  canvas.addEventListener("pointerdown",(event)=>{
-    canvas.setPointerCapture(event.pointerId);pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    if(pointers.size===1)gesture={x:event.clientX,y:event.clientY,tx,ty,moved:false};
-    else if(pointers.size===2){
-      const pts=[...pointers.values()],dx=pts[1].x-pts[0].x,dy=pts[1].y-pts[0].y;
-      gesture={pinch:true,distance:Math.hypot(dx,dy),scale,center:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2},tx,ty};
+
+  const resize = () => {
+    const rect = viewport.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    canvas.style.width = rect.width + "px";
+    canvas.style.height = rect.height + "px";
+    fitScale = Math.min(rect.width / world.w, rect.height / world.h);
+    minScale = fitScale * 0.5;
+    maxScale = fitScale * 6;
+    scale = fitScale;
+    tx = (rect.width - world.w * scale) / 2;
+    ty = (rect.height - world.h * scale) / 2;
+    clampPan();
+    draw();
+  };
+
+  const clearSelection = () => {
+    selected = null;
+    highlightCanvas = null;
+    animation = null;
+    lastLabelPosition = null;
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    viewButton.hidden = true;
+    detail.hidden = true;
+    draw();
+  };
+
+  const selectAt = (x, y) => {
+    const point = screenToWorld(x, y);
+    const members = membershipAt(point.x, point.y);
+    const group = matchingGroup(members);
+    if (!group || !group.trackCount) {
+      clearSelection();
+      return;
+    }
+    if (selected && regionKey(selected.group.playlistIds) === regionKey(group.playlistIds)) {
+      clearSelection();
+      return;
+    }
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    selected = { group, members, worldLabel: findWorldLabelPosition(members) };
+    highlightCanvas = buildHighlight(members);
+    animation = { from: { x, y }, started: performance.now() };
+    lastLabelPosition = { x, y };
+    viewButton.hidden = false;
+    detail.hidden = true;
+    draw();
+  };
+
+  const pointerPosition = (event) => {
+    const rect = viewport.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  viewport.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    const point = pointerPosition(event);
+    setZoom(scale * Math.exp(-event.deltaY * 0.0012), point.x, point.y);
+  }, { passive: false });
+
+  viewport.addEventListener("pointerdown", (event) => {
+    if (event.target.closest(".venn-canvas-toolbar")) return;
+    viewport.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 1) {
+      gesture = { x: event.clientX, y: event.clientY, tx, ty, moved: false };
+    } else if (pointers.size === 2) {
+      const points = [...pointers.values()];
+      gesture = {
+        pinch: true,
+        distance: Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y),
+        scale,
+        tx,
+        ty,
+        center: { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 }
+      };
     }
   });
-  canvas.addEventListener("pointermove",(event)=>{
-    if(!pointers.has(event.pointerId))return;
-    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    if(pointers.size===2&&gesture?.pinch){
-      const pts=[...pointers.values()],dx=pts[1].x-pts[0].x,dy=pts[1].y-pts[0].y;
-      const center={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
-      const rect=canvas.getBoundingClientRect(),cx=center.x-rect.left,cy=center.y-rect.top;
-      const oldCenter={x:gesture.center.x-rect.left,y:gesture.center.y-rect.top};
-      const next=Math.max(.45,Math.min(5,gesture.scale*Math.hypot(dx,dy)/Math.max(1,gesture.distance)));
-      const ratio=next/gesture.scale;tx=cx-(oldCenter.x-gesture.tx)*ratio;ty=cy-(oldCenter.y-gesture.ty)*ratio;scale=next;draw();
-    }else if(pointers.size===1&&gesture&&!gesture.pinch){
-      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
-      if(Math.hypot(dx,dy)>5)gesture.moved=true;
-      tx=gesture.tx+dx;ty=gesture.ty+dy;draw();
+
+  viewport.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2 && gesture?.pinch) {
+      const points = [...pointers.values()];
+      const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+      const center = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+      const rect = viewport.getBoundingClientRect();
+      const current = { x: center.x - rect.left, y: center.y - rect.top };
+      const initial = { x: gesture.center.x - rect.left, y: gesture.center.y - rect.top };
+      const next = clamp(gesture.scale * distance / Math.max(1, gesture.distance), minScale, maxScale);
+      const ratio = next / gesture.scale;
+      tx = current.x - (initial.x - gesture.tx) * ratio;
+      ty = current.y - (initial.y - gesture.ty) * ratio;
+      scale = next;
+      clampPan();
+      draw();
+    } else if (pointers.size === 1 && gesture && !gesture.pinch) {
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      if (Math.hypot(dx, dy) > 5) gesture.moved = true;
+      tx = gesture.tx + dx;
+      ty = gesture.ty + dy;
+      clampPan();
+      draw();
     }
   });
-  const endPointer=(event)=>{
-    const wasTap=gesture&&!gesture.moved&&!gesture.pinch&&pointers.size===1;
-    if(wasTap){const rect=canvas.getBoundingClientRect();selectAt(event.clientX-rect.left,event.clientY-rect.top);}
+
+  const endPointer = (event) => {
+    const wasTap = gesture && !gesture.moved && !gesture.pinch && pointers.size === 1;
+    if (wasTap) {
+      const point = pointerPosition(event);
+      selectAt(point.x, point.y);
+    }
     pointers.delete(event.pointerId);
-    if(pointers.size===0)gesture=null;
-    else if(pointers.size===1){const remaining=[...pointers.values()][0];gesture={x:remaining.x,y:remaining.y,tx,ty,moved:true};}
+    if (!pointers.size) gesture = null;
+    else if (pointers.size === 1) {
+      const remaining = [...pointers.values()][0];
+      gesture = { x: remaining.x, y: remaining.y, tx, ty, moved: true };
+    }
   };
-  canvas.addEventListener("pointerup",endPointer);canvas.addEventListener("pointercancel",endPointer);
-  gridButton.addEventListener("click",()=>{grid=!grid;gridButton.textContent=grid?"Hide grid":"Show grid";gridButton.setAttribute("aria-pressed",String(grid));draw();});
-  resetButton.addEventListener("click",resize);
-  viewButton.addEventListener("click",()=>{
-    if(!selected)return;
-    const chosen=selected.group.playlistIds.slice().sort().join("|");
-    const matched=analysis.vennGroups.filter(g=>g.playlistIds.filter(id=>ids.slice(0,3).includes(id)).sort().join("|")===chosen);
-    const tracks=[...new Map(matched.flatMap(g=>g.tracks||[]).map(track=>[track.identifiers?.[0]?.id||track.title+"::"+(track.artists||[]).join("|"),track])).values()];
-    detail.hidden=false;
-    detail.innerHTML='<div class="panel-heading"><div><h4>Selected intersection</h4><p>'+esc(selected.members.map(id=>names[ids.indexOf(id)]||id).join(" ∩ "))+' · '+tracks.length+' tracks</p></div><button class="icon-button" type="button" data-venn-close aria-label="Close details">×</button></div><div class="venn-track-list" id="venn-track-list"></div>';
-    if(tracks.length)renderTrackList(detail.querySelector("#venn-track-list"),{name:"Selected intersection",provider:"kugou",sourceId:"venn-selection",tracks},(track,trigger)=>dialog.open(track,trigger));
-    else detail.insertAdjacentHTML("beforeend",'<p>No track-level records are available for this intersection.</p>');
-    detail.querySelector("[data-venn-close]").addEventListener("click",()=>{detail.hidden=true;});
+  viewport.addEventListener("pointerup", endPointer);
+  viewport.addEventListener("pointercancel", endPointer);
+
+  gridButton.addEventListener("click", () => {
+    grid = !grid;
+    gridButton.setAttribute("aria-pressed", String(grid));
+    gridButton.setAttribute("aria-label", grid ? "Hide grid" : "Show grid");
+    gridButton.title = grid ? "Hide grid" : "Show grid";
+    draw();
   });
-  if("ResizeObserver"in window)new ResizeObserver(resize).observe(viewport);else window.addEventListener("resize",resize);
+  zoomInButton.addEventListener("click", () => setZoom(scale * 1.25));
+  zoomOutButton.addEventListener("click", () => setZoom(scale / 1.25));
+  resetButton.addEventListener("click", resize);
+  viewButton.addEventListener("click", () => {
+    if (!selected) return;
+    const chosen = regionKey(selected.group.playlistIds);
+    const matched = analysis.vennGroups.filter((group) =>
+      regionKey(group.playlistIds.filter((id) => ids.includes(id))) === chosen
+    );
+    const tracks = [...new Map(matched.flatMap((group) => group.tracks || []).map((track) => [
+      track.identifiers?.[0]?.id || track.title + "::" + (track.artists || []).join("|"),
+      track
+    ])).values()];
+    detail.hidden = false;
+    detail.innerHTML = '<div class="panel-heading"><div><h4>Selected intersection</h4><p>' +
+      esc(selected.members.map((id) => names[ids.indexOf(id)] || id).join(" ∩ ")) + " · " + tracks.length +
+      ' tracks</p></div><button class="icon-button" type="button" data-venn-close aria-label="Close details">×</button></div>' +
+      '<div class="venn-track-list" id="venn-track-list"></div>';
+    if (tracks.length) {
+      renderTrackList(detail.querySelector("#venn-track-list"), {
+        name: "Selected intersection",
+        provider: "kugou",
+        sourceId: "venn-selection",
+        tracks
+      }, (track, trigger) => dialog.open(track, trigger));
+    } else {
+      detail.insertAdjacentHTML("beforeend", "<p>No track-level records are available for this intersection.</p>");
+    }
+    detail.querySelector("[data-venn-close]").addEventListener("click", () => { detail.hidden = true; });
+  });
+
+  if ("ResizeObserver" in window) new ResizeObserver(resize).observe(viewport);
+  else window.addEventListener("resize", resize);
   resize();
 }
 function analysisMarkup(result) {

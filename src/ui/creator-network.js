@@ -115,6 +115,8 @@ export function createCreatorNetwork(root, options = {}) {
       }
       ctx.globalAlpha = 1;
     });
+    const zoomLabel = root.querySelector(".network-zoom-level");
+    if (zoomLabel) zoomLabel.textContent = Math.round(scale * 100) + "%";
     ctx.fillStyle = "rgba(150,160,184,.75)";
     ctx.font = "10px system-ui, sans-serif"; ctx.textAlign = "left";
     ctx.fillText("Drag nodes · Pinch or scroll to zoom · Drag empty space to pan", 12, height - 13);
@@ -222,7 +224,7 @@ export function createCreatorNetwork(root, options = {}) {
       } else if (!moved) {
         const index = nodeAt(p);
         setSelection(index);
-        if (index >= 0) options.onNodeClick?.(index);
+        if (index >= 0) notifyNodeClick(index);
       }
     }
     pointers.delete(event.pointerId);
@@ -263,6 +265,7 @@ export function createCreatorNetwork(root, options = {}) {
   return {
     selectNode(index) { if (index >= 0 && index < nodes.length) setSelection(index); },
     clearSelection() { setSelection(-1); },
+    resetView() { scale = 1; offsetX = width / 2; offsetY = height / 2; setSelection(-1); },
     destroy() {
       destroyed = true; cancelAnimationFrame(animation); observer?.disconnect(); detailObserver?.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);

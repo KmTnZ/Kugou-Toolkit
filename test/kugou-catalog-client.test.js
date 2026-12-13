@@ -110,7 +110,36 @@ test("falls back to MusicBrainz artist results when Kugou artist search is unava
     }
   });
 
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.items[0].provider, "musicbrainz");
+  assert.equal(result.items[0].name, "Example Artist");
+});
+
+
+test("falls back to artist IDs derived from matching Kugou song results", async () => {
+  let calls = 0;
+  const result = await searchKugouCatalog("Example Artist", "artist", 1, {
+    pageSize: 10,
+    fetchImpl: async (url) => {
+      calls += 1;
+      if (calls === 1) return new Response("Not found", { status: 404 });
+      return jsonResponse({
+        status: 1,
+        data: {
+          total: 1,
+          info: [{
+            SongName: "Example Track",
+            SingerName: "Example Artist",
+            SingerId: "artist-789",
+            FileHash: "0123456789abcdef0123456789abcdef"
+          }]
+        }
+      });
+    }
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(result.items[0].provider, "kugou");
+  assert.equal(result.items[0].id, "artist-789");
   assert.equal(result.items[0].name, "Example Artist");
 });

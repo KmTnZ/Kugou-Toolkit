@@ -492,14 +492,10 @@ export function createMusicSearch(root, options = {}) {
         : currentDetail.songs[Number(detailTrack.dataset.entityTrackIndex)];
       if (track) onTrackSelect(track, detailTrack);
     }
-    if (action?.dataset.searchAction === "music-search-more-all") loadMoreSearch("all");
-    if (action?.dataset.searchAction === "more-song" || action?.dataset.searchAction === "more-artist" || action?.dataset.searchAction === "more-album") {
-      loadMoreSearch(action.dataset.searchAction.slice(5));
-    }
   });
 
   root.addEventListener("scroll", () => {
-    if (!scrollContainer || loading || !query.trim() || tab === "all" || currentDetail) return;
+    if (!scrollContainer || loading || !query.trim() || currentDetail) return;
     if (scrollContainer.scrollTop + scrollContainer.clientHeight >= scrollContainer.scrollHeight - 160) loadMoreSearch(tab);
   }, true);
 

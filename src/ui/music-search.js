@@ -84,6 +84,7 @@ export function createMusicSearch(root, options = {}) {
     row.type = "button";
     row.dataset.resultType = type;
     row.dataset.resultIndex = String(index);
+    row._catalogItem = item;
     const art = node("span", "music-search-art");
     appendArtwork(art, type === "song" ? item.coverUrl : type === "artist" ? item.avatarUrl : item.coverUrl, type === "artist" ? "♙" : "♫");
     const text = node("span", "music-search-result-text");
@@ -473,7 +474,7 @@ export function createMusicSearch(root, options = {}) {
     const resultRow = event.target.closest("[data-result-type]");
     if (resultRow) {
       const type = resultRow.dataset.resultType;
-      const item = results[type]?.[Number(resultRow.dataset.resultIndex)];
+      const item = resultRow._catalogItem ?? results[type]?.[Number(resultRow.dataset.resultIndex)];
       if (!item) return;
       if (type === "song") onTrackSelect(item, resultRow);
       else if (type === "artist") openArtist(item);

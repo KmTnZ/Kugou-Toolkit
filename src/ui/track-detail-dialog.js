@@ -62,8 +62,10 @@ export function createTrackDetailDialog(options = {}) {
         </section>
         <section class="detail-panel" data-detail-panel="download" hidden>
           <div class="download-placeholder">
-            <p data-download-message>Audio quality options are loaded only from explicitly authorized sources.</p>
-            <button type="button" class="text-action" data-load-download-options>[ Check available audio ]</button>
+            <p data-download-message>Paste a direct audio-file URL that you are permitted to save. This does not resolve Kugou share pages or bypass platform restrictions.</p>
+            <label class="download-source-label"><span>Direct audio URL</span><input type="url" inputmode="url" autocomplete="off" spellcheck="false" data-download-source-url placeholder="https://example.com/audio.mp3" aria-label="Direct audio file URL"></label>
+            <label class="download-permission"><input type="checkbox" data-download-permission> <span>I have permission to download this audio file.</span></label>
+            <button type="button" class="text-action" data-load-download-options>[ Check audio URL ]</button>
           </div>
           <div class="download-options-container" data-download-options-container hidden>
             <label class="download-quality-label"><span>Audio quality</span><select data-download-quality aria-label="Audio quality"></select></label>
@@ -94,6 +96,8 @@ export function createTrackDetailDialog(options = {}) {
   const moreInfoResult = overlay.querySelector("[data-more-info-result]");
   const downloadPlaceholder = overlay.querySelector(".download-placeholder");
   const downloadMessage = overlay.querySelector("[data-download-message]");
+  const downloadSourceInput = overlay.querySelector("[data-download-source-url]");
+  const downloadPermissionInput = overlay.querySelector("[data-download-permission]");
   const downloadOptionsButton = overlay.querySelector("[data-load-download-options]");
   const downloadOptionsContainer = overlay.querySelector("[data-download-options-container]");
   const downloadQualitySelect = overlay.querySelector("[data-download-quality]");
@@ -317,14 +321,19 @@ export function createTrackDetailDialog(options = {}) {
     downloadOptionsButton.textContent = "Checking audio sources...";
     downloadMessage.textContent = "Checking for authorized audio variants...";
     try {
-      const result = await downloadManager.getOptions(activeTrack);
+      const result = await downloadManager.getOptions(activeTrack, {
+        sourceUrl: downloadSourceInput.value,
+        userConfirmed: downloadPermissionInput.checked
+      });
       if (token !== requestToken || overlay.hidden) return;
       downloadOptions = result;
       downloadQualitySelect.replaceChildren();
       if (!downloadOptions.length) {
         downloadOptionsContainer.hidden = true;
         downloadPlaceholder.hidden = false;
-        downloadMessage.textContent = "No authorized audio source is available for this track.";
+        downloadMessage.textContent = downloadSourceInput.value.trim()
+          ? "No usable direct audio file was found. Check the URL and permission confirmation."
+          : "Paste a direct audio-file URL to make a download option available.";
         downloadOptionsButton.textContent = "[ Check again ]";
         return;
       }
@@ -459,7 +468,9 @@ export function createTrackDetailDialog(options = {}) {
     downloadTaskContainer.hidden = true;
     downloadOptionsContainer.hidden = true;
     downloadPlaceholder.hidden = false;
-    downloadMessage.textContent = "Audio quality options are loaded only from explicitly authorized sources.";
+    downloadMessage.textContent = "Paste a direct audio-file URL that you are permitted to save.";
+    downloadSourceInput.value = "";
+    downloadPermissionInput.checked = false;
     downloadOptionsButton.disabled = false;
     downloadOptionsButton.textContent = "[ Check available audio ]";
     downloadStartButton.disabled = true;

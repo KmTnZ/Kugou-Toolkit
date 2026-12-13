@@ -120,13 +120,13 @@ function normalizeAlbum(item) {
 }
 
 function normalizeArtist(item) {
-  const id = text(first(item, ["singerid", "singer_id", "author_id", "authorid", "id"]));
-  const name = text(first(item, ["singername", "singer_name", "author_name", "authorname", "name"]));
+  const id = text(first(item, ["singerid", "SingerId", "singer_id", "author_id", "authorid", "AuthorId", "id"]));
+  const name = text(first(item, ["singername", "SingerName", "singer_name", "author_name", "authorname", "AuthorName", "name"]));
   if (!id || !name) return null;
   return {
     id,
     name,
-    avatarUrl: cover(first(item, ["imgurl", "sizable_avatar", "avatar", "pic", "portrait"])) || null,
+    avatarUrl: cover(first(item, ["imgurl", "Imgurl", "ImgUrl", "sizable_avatar", "avatar", "pic", "portrait"])) || null,
     albumCount: Number(first(item, ["album_count", "albumcount", "albumCount"])) || null,
     songCount: Number(first(item, ["song_count", "songcount", "songCount"])) || null,
     provider: "kugou"

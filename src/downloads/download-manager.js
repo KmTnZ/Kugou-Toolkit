@@ -122,9 +122,9 @@ export function createDownloadManager({
   const tasks = new Map();
   let sequence = 0;
 
-  async function getOptions(track, { signal } = {}) {
+  async function getOptions(track, context = {}) {
     if (!provider || typeof provider.getDownloadOptions !== "function") return [];
-    const options = await provider.getDownloadOptions(track, { signal });
+    const options = await provider.getDownloadOptions(track, context);
     if (!Array.isArray(options)) throw new TypeError("The download provider must return an array of options.");
     return options.map(normalizeDownloadOption);
   }

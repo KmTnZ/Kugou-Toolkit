@@ -11,6 +11,7 @@ import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
 import { createCreatorNetwork } from "./ui/creator-network.js";
 import { createDownloadManager } from "./downloads/download-manager.js";
+import { createDirectAudioUrlProvider } from "./providers/direct-audio-download-provider.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
 import { fetchMusicBrainzTags, fetchMusicBrainzDetails } from "./providers/musicbrainz-client.js";
 
@@ -47,7 +48,7 @@ function restoreHistory(event) {
 window.addEventListener("popstate", restoreHistory);
 history.replaceState({ ...(history.state || {}), [HISTORY_MARKER]: { page: state.page, layer: "page" } }, "", location.href);
 const app = document.querySelector("#app");
-const trackDownloadManager = createDownloadManager();
+const trackDownloadManager = createDownloadManager({ provider: createDirectAudioUrlProvider() });
 const dialog = createTrackDetailDialog({
   downloadManager: trackDownloadManager,
   onOpen: () => {

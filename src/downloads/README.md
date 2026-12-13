@@ -51,3 +51,12 @@ a temporary Blob URL, so the page must remain open until the save is triggered.
 No production audio provider is currently wired into the app. The detail dialog
 therefore reports that no authorized source is available instead of presenting
 invented qualities or non-functional download links.
+
+## Direct audio URL source
+
+The app also includes a minimal direct-file provider. The user supplies an HTTPS
+URL whose path ends in a supported audio extension and confirms they are permitted
+to save that file. It does not resolve share pages, call undocumented media APIs,
+generate client signatures, or bypass platform access controls. Browser CORS and
+the remote server's response headers still apply; a URL that cannot be fetched by
+the browser will fail visibly rather than being treated as a successful download.

@@ -14,6 +14,9 @@ import { createDownloadManager } from "./downloads/download-manager.js";
 import { createDirectAudioUrlProvider } from "./providers/direct-audio-download-provider.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
 import { fetchMusicBrainzTags, fetchMusicBrainzDetails } from "./providers/musicbrainz-client.js";
+import { searchKugouCatalog, fetchKugouAlbum, fetchKugouArtist, fetchKugouArtistAlbums, fetchKugouArtistSongs } from "./providers/kugou-catalog-client.js";
+import { createLibraryWorkspace } from "./ui/library-workspace.js";
+import { createMusicSearch } from "./ui/music-search.js";
 
 const settings = createSettingsStore(window.localStorage);
 const temporaryLibraryStorage = new Map();
@@ -25,9 +28,15 @@ const library = createLibraryStore(libraryStorage);
 const state = { page: "overview", imported: [], selectedIds: [], analysisSelectedIds: [], analysisSelectionInitialized: false, analysisPlaylists: [], currentAnalysis: null, importing: false, importInput: "", importStatus: [] };
 const HISTORY_MARKER = "__kugouToolkit";
 let restoringHistory = false;
+let libraryWorkspace = null;
+let catalogWorkspace = null;
 function writeHistory(layer = "page") {
   if (restoringHistory) return;
-  const snapshot = { page: state.page, layer };
+  const snapshot = {
+    page: state.page,
+    layer,
+    catalogDepth: state.page === "search" ? (catalogWorkspace?.depth ?? 0) : 0
+  };
   history.pushState({ ...(history.state || {}), [HISTORY_MARKER]: snapshot }, "", location.href);
 }
 function restoreHistory(event) {
@@ -35,11 +44,24 @@ function restoreHistory(event) {
   restoringHistory = true;
   const nextPage = snapshot?.page || "overview";
   if (dialog.isOpen()) dialog.close("history");
+
+  if (nextPage === "search" && state.page === "search" && catalogWorkspace) {
+    const targetDepth = Number.isInteger(snapshot?.catalogDepth) ? snapshot.catalogDepth : 0;
+    if (targetDepth < catalogWorkspace.depth) catalogWorkspace.handleHistoryDepth(targetDepth);
+    // Preserve the search workspace when stepping back through artist/album pages
+    // and through the track dialog's temporary history entries.
+    restoringHistory = false;
+    return;
+  }
   if (snapshot?.layer === "track-list" && nextPage === state.page) {
     // Keep the existing playlist panel in place when returning from a track dialog.
     restoringHistory = false;
     return;
   }
+  libraryWorkspace?.destroy();
+  libraryWorkspace = null;
+  catalogWorkspace?.destroy();
+  catalogWorkspace = null;
   document.querySelectorAll(".track-list-panel").forEach((panel) => panel.remove());
   state.page = nextPage;
   render();
@@ -67,7 +89,10 @@ const dialog = createTrackDetailDialog({
   },
   loadLyrics: async (track) => fetchLyrics(track),
   loadTrackDetails: async (track) => fetchKugouTrackDetails(track),
-  loadMoreInfo: async (track) => fetchMusicBrainzDetails(track)
+  loadMoreInfo: async (track) => fetchMusicBrainzDetails(track),
+  onOpenAlbum: (album) => openCatalogEntity("album", album),
+  onOpenArtist: (artist) => openCatalogEntity("artist", artist),
+  onAddToPlaylist: (track) => choosePlaylistForTrack(track)
 });
 
 function esc(value) {
@@ -127,7 +152,7 @@ function go(page) {
   render();
 }
 function nav() {
-  const glyph = { overview:"⌂", "playlist-analyzer":"↓", analysis:"◉", library:"▤", settings:"⚙" };
+  const glyph = { overview:"⌂", "playlist-analyzer":"↓", analysis:"◉", search:"⌕", library:"▤", settings:"⚙" };
   return APPLICATION_NAVIGATION.map((item) => {
     if (item.id === "lyrics") return "";
     return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph[item.id] + '</span><span>' + item.label + '</span></button>';

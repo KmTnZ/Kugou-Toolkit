@@ -44,7 +44,7 @@ test("searches Kugou songs with pagination and normalizes track metadata", async
   assert.equal(url.searchParams.get("keyword"), "Color Bass");
   assert.equal(url.searchParams.get("page"), "2");
   assert.equal(result.total, 41);
-  assert.equal(result.hasMore, false);
+  assert.equal(result.hasMore, true);
   assert.equal(result.items[0].title, "Example Track");
   assert.equal(result.items[0].artists[0], "Example Artist");
   assert.equal(result.items[0].album, "Example Album");

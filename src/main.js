@@ -770,9 +770,10 @@ function analysisPage() {
     '<section class="panel"><div class="panel-heading"><div><h3>Artist &amp; producer overview</h3><p>Tap a credited creator to inspect their tracks</p></div></div><div class="artist-grid viewport-list-scroll">' + artists + '</div><div id="creator-track-slot"></div></section>' + graph : '');
 }
 function libraryPage() {
-  const records = library.list();
-  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + playlistCountLabel(record.playlist) + ' · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
-  return '<section class="intro-row"><div><p class="eyebrow">YOUR COLLECTION</p><h2>A home for your saved playlists.</h2><p>Saved playlists stay in this browser. Open a playlist, inspect its tracks, or export its data.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import playlists</button></section><section class="panel"><div class="panel-heading"><div><h3>Saved playlists</h3><p>' + records.length + ' item(s) in your library</p></div><button class="button button-quiet" id="clear-library" ' + (records.length ? "" : "disabled") + '>Clear library</button></div>' + (records.length ? '<div class="library-list">' + rows + '</div>' : empty("No saved playlists","Use the Playlist Analyzer to import and save your first playlist.")) + '</section><div id="library-track-slot"></div>';
+  return '<div id="library-workspace" class="library-workspace-root"></div>';
+}
+function searchPage() {
+  return '<div id="music-search-root" class="music-search-root"></div>';
 }
 function settingsPage() {
   const current = settings.get();
@@ -784,14 +785,36 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 function render() {
+  libraryWorkspace?.destroy();
+  libraryWorkspace = null;
+  catalogWorkspace?.destroy();
+  catalogWorkspace = null;
   const page = state.page;
   document.documentElement.dataset.theme = settings.get().theme;
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
   const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Overview";
-  const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, library: libraryPage, settings: settingsPage })[page]();
+  const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, search: searchPage, library: libraryPage, settings: settingsPage })[page]();
   app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
+  if (page === "library") {
+    libraryWorkspace = createLibraryWorkspace(document.querySelector("#library-workspace"), {
+      library,
+      searchSongs: (query, pageNumber) => searchKugouCatalog(query, "song", pageNumber),
+      onTrackSelect: (track, trigger) => dialog.open(track, trigger)
+    });
+  }
+  if (page === "search") {
+    catalogWorkspace = createMusicSearch(document.querySelector("#music-search-root"), {
+      searchCatalog: (query, type, pageNumber) => searchKugouCatalog(query, type, pageNumber),
+      loadAlbum: (id, pageNumber) => fetchKugouAlbum(id, pageNumber),
+      loadArtist: (id) => fetchKugouArtist(id),
+      loadArtistAlbums: (id, pageNumber) => fetchKugouArtistAlbums(id, pageNumber),
+      loadArtistSongs: (id, pageNumber) => fetchKugouArtistSongs(id, pageNumber),
+      onTrackSelect: (track, trigger) => dialog.open(track, trigger),
+      onPushHistory: () => writeHistory("catalog-entity")
+    });
+  }
   if(state.currentAnalysis)initVennCanvas(state.currentAnalysis);
 }
 function showTracks(playlist, slot) {

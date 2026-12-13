@@ -10,7 +10,7 @@ function requiredText(value, fieldName) {
 function optionalDate(value) {
   if (value === undefined || value === null || value === "") return null;
   let date;
-  if (typeof value === "number" || /^\\d+(?:\\.\\d+)?$/.test(String(value).trim())) {
+  if (typeof value === "number" || /^\d+(?:\.\d+)?$/.test(String(value).trim())) {
     const numeric = Number(value);
     date = new Date(numeric < 1e11 ? numeric * 1000 : numeric);
   } else {

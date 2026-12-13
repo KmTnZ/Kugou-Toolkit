@@ -190,11 +190,43 @@ export async function searchKugouCatalog(query, type = "song", page = 1, options
   const pageSize = Math.min(50, Math.max(1, Math.floor(Number(options.pageSize) || DEFAULT_PAGE_SIZE)));
   if (type === "artist") {
     try {
-      return await searchKugou(keyword, type, pageNumber, pageSize, options);
+      const result = await searchKugou(keyword, type, pageNumber, pageSize, options);
+      if (result.items.length || pageNumber > 1) return result;
     } catch (error) {
       if (options.signal?.aborted) throw error;
-      return searchMusicBrainzArtists(keyword, pageNumber, pageSize, options);
     }
+    try {
+      // Search-song responses also carry their credited artist IDs. This provides
+      // a useful native catalog fallback without depending on the author-search route.
+      const songs = await searchKugou(keyword, "song", pageNumber, pageSize, options);
+      const artists = new Map();
+      for (const song of songs.items) {
+        const id = song.identifiers.find((identifier) => identifier.provider === "kugou-artist-id")?.id;
+        for (const name of song.artists) {
+          const key = id || name.toLocaleLowerCase();
+          if (!artists.has(key)) {
+            artists.set(key, {
+              id: id || "",
+              name,
+              avatarUrl: song.coverUrl || null,
+              songCount: null,
+              provider: "kugou"
+            });
+          }
+        }
+      }
+      if (artists.size) {
+        const items = [...artists.values()].slice(0, pageSize);
+        return {
+          items, page: pageNumber, pageSize,
+          total: songs.total,
+          hasMore: songs.hasMore
+        };
+      }
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+    }
+    return searchMusicBrainzArtists(keyword, pageNumber, pageSize, options);
   }
   return searchKugou(keyword, type, pageNumber, pageSize, options);
 }

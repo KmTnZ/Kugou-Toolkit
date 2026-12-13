@@ -40,6 +40,7 @@ export function createLibraryWorkspace(root, options = {}) {
   let embeddedError = "";
   let draggedPlaylistId = null;
   let pressTimer = null;
+  let suppressTrackClick = false;
   let touchDragging = false;
   let touchDragPointerId = null;
   let disposed = false;
@@ -64,7 +65,7 @@ export function createLibraryWorkspace(root, options = {}) {
     box.append(header, body, footer);
     overlay.append(box);
     root.append(overlay);
-    const cleanup = () => overlay.remove();
+    const cleanup = () => { overlay.remove(); suppressTrackClick = false; };
     cancel.addEventListener("click", cleanup);
     overlay.addEventListener("click", (event) => { if (event.target === overlay) cleanup(); });
     if (typeof buildContent === "function") buildContent(body);
@@ -413,6 +414,11 @@ export function createLibraryWorkspace(root, options = {}) {
   root.addEventListener("click", (event) => {
     const target = event.target.closest("[data-library-action]");
     if (!target) {
+      if (suppressTrackClick && event.target.closest(".library-track-open")) {
+        suppressTrackClick = false;
+        event.preventDefault();
+        return;
+      }
       const trackButton = event.target.closest("[data-track-index]");
       if (trackButton && trackButton.closest(".library-track-open")) {
         const record = currentRecord();
@@ -517,6 +523,7 @@ export function createLibraryWorkspace(root, options = {}) {
         if (disposed) return;
         const item = currentRecord()?.playlist.tracks[index];
         if (item) {
+          suppressTrackClick = true;
           trackRow.classList.add("is-long-pressed");
           modal("歌曲操作", item.title, (body) => {
             const remove = actionButton("从歌单移除", "modal-remove-track", "library-modal-choice danger");

@@ -261,6 +261,7 @@ export function createMusicSearch(root, options = {}) {
 
   async function loadMoreSearch(type) {
     if (loading || !query.trim()) return;
+    const previousScrollTop = scrollContainer?.scrollTop ?? 0;
     const targets = type === "all" ? ["artist", "song", "album"].filter((key) => hasMoreByType[key]) : [type];
     if (!targets.length) return;
     loading = true;
@@ -288,6 +289,7 @@ export function createMusicSearch(root, options = {}) {
     } finally {
       loading = false;
       render();
+      if (scrollContainer) scrollContainer.scrollTop = previousScrollTop;
     }
   }
 

@@ -2,3 +2,5 @@
 
 /* Hidden lazy content must stay out of layout until the user requests it. */
 .lazy-result[hidden]{display:none}
+
+.track-more-info{display:grid;grid-template-columns:1fr;gap:10px}.track-more-info-item{display:grid;grid-template-columns:minmax(90px, .38fr) 1fr;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised)}.track-more-info-label{color:var(--muted);font-size:12px}.track-more-info-value{font-size:12px;overflow-wrap:anywhere}.track-release-heading{grid-column:1/-1;margin:10px 0 0;font-size:13px}.track-more-info-source{color:var(--muted);font-size:11px;margin:8px 0 0}

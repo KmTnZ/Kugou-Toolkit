@@ -59,6 +59,7 @@ function normalizeRawTrack(raw, index) {
 
   return {
     title,
+    addedAt: firstValue(raw, ["addedAt", "added_at", "addTime", "add_time", "addtime", "createTime", "create_time"]) ?? null,
     artists,
     album: asText(firstValue(raw, ["album", "album_name", "albumname"])) || null,
     durationMs: Number.isFinite(Number(durationMs)) && durationMs !== null ? Number(durationMs) : null,

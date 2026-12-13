@@ -345,7 +345,12 @@ export function createTrackDetailDialog(options = {}) {
         downloadLoginStatus.textContent = status.message || "QR code scanned. Confirm the login in Kugou.";
         return;
       }
-      downloadLoginStatus.textContent = status.message || "Waiting for you to scan the QR code...";
+      if (status.qrAvailable && !downloadQrImage.getAttribute("src")) {
+        downloadQrImage.src = downloadService.qrUrl(id) + "?v=" + Date.now();
+      }
+      downloadLoginStatus.textContent = status.qrAvailable
+        ? (status.message || "Waiting for you to scan the QR code...")
+        : "Generating the QR code...";
       if (status.status === "completed" || status.authenticated) {
         clearInterval(loginPollTimer);
         loginPollTimer = null;
@@ -380,8 +385,8 @@ export function createTrackDetailDialog(options = {}) {
         return;
       }
       currentLoginSessionId = session.id;
-      downloadQrImage.src = downloadService.qrUrl(session.id) + "?v=" + Date.now();
-      downloadLoginStatus.textContent = "Open Kugou on your phone and scan this code. Confirm the login in the app.";
+      downloadQrImage.removeAttribute("src");
+      downloadLoginStatus.textContent = "Preparing the QR code...";
       if (loginPollTimer) clearInterval(loginPollTimer);
       loginPollTimer = setInterval(() => void pollKugouLogin(session.id), 1800);
       void pollKugouLogin(session.id);
@@ -449,6 +454,12 @@ export function createTrackDetailDialog(options = {}) {
       filename.className = "download-task-meta";
       filename.textContent = task.fileName || "Audio file ready";
       downloadTaskContainer.append(filename);
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "button button-primary";
+      save.dataset.saveDownload = "";
+      save.textContent = "Save audio file to device";
+      downloadTaskContainer.append(save);
     }
   }
 
@@ -461,10 +472,7 @@ export function createTrackDetailDialog(options = {}) {
         clearInterval(downloadPollTimer);
         downloadPollTimer = null;
         downloadStartButton.disabled = false;
-        if (savedDownloadTaskId !== id) {
-          savedDownloadTaskId = id;
-          downloadService.saveFile(id);
-        }
+
       } else if (task.status === "failed" || task.status === "cancelled") {
         clearInterval(downloadPollTimer);
         downloadPollTimer = null;
@@ -693,6 +701,9 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target.closest("[data-start-kugou-login]")) void startKugouLogin();
     if (event.target.closest("[data-cancel-kugou-login]")) void cancelKugouLogin();
     if (event.target.closest("[data-start-download]")) void startTrackDownload();
+    if (event.target.closest("[data-save-download]") && currentDownloadTaskId) {
+      downloadService.saveFile(currentDownloadTaskId);
+    }
     if (event.target.closest("[data-cancel-download]") && currentDownloadTaskId) {
       void downloadService?.cancelDownload(currentDownloadTaskId);
       if (downloadPollTimer) clearInterval(downloadPollTimer);

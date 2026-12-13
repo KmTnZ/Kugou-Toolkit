@@ -17,6 +17,9 @@ export function createTrackDetailDialog(options = {}) {
   const loadLyrics = options.loadLyrics ?? (async () => { throw new Error("No lyrics provider is configured."); });
   const loadTrackDetails = options.loadTrackDetails ?? (async () => { throw new Error("No Kugou track-detail provider is configured."); });
   const loadMoreInfo = options.loadMoreInfo ?? (async () => { throw new Error("No recording metadata provider is configured."); });
+  const downloadManager = options.downloadManager ?? null;
+  let downloadOptions = [];
+  let currentDownloadTaskId = null;
   let activeTrack = null;
   let requestToken = 0;
   let previousFocus = null;
@@ -43,6 +46,7 @@ export function createTrackDetailDialog(options = {}) {
           <button type="button" class="detail-tab is-active" data-detail-tab="genres" aria-selected="true">Genre &amp; Tags</button>
           <button type="button" class="detail-tab" data-detail-tab="lyrics" aria-selected="false">Lyrics</button>
           <button type="button" class="detail-tab" data-detail-tab="more-info" aria-selected="false">More info</button>
+          <button type="button" class="detail-tab" data-detail-tab="download" aria-selected="false">Download</button>
         </nav>
         <section class="detail-panel" data-detail-panel="genres">
           <div class="lazy-placeholder"><p>Genre information has not been requested.</p><button type="button" class="text-action" data-load-genres>[ Show genre &amp; tags ]</button></div>
@@ -55,6 +59,18 @@ export function createTrackDetailDialog(options = {}) {
         <section class="detail-panel" data-detail-panel="more-info" hidden>
           <div class="lazy-placeholder"><p>Release information has not been requested.</p><button type="button" class="text-action" data-load-more-info>[ Search release information ]</button></div>
           <div class="lazy-result track-more-info" data-more-info-result hidden></div>
+        </section>
+        <section class="detail-panel" data-detail-panel="download" hidden>
+          <div class="download-placeholder">
+            <p data-download-message>Audio quality options are loaded only from explicitly authorized sources.</p>
+            <button type="button" class="text-action" data-load-download-options>[ Check available audio ]</button>
+          </div>
+          <div class="download-options-container" data-download-options-container hidden>
+            <label class="download-quality-label"><span>Audio quality</span><select data-download-quality aria-label="Audio quality"></select></label>
+            <div class="download-option-details" data-download-option-details></div>
+            <button type="button" class="button button-primary download-start-button" data-start-download disabled>Download</button>
+            <div class="download-task" data-download-task hidden aria-live="polite"></div>
+          </div>
         </section>
         <footer class="track-dialog-footer"><span class="track-duration"></span><span>Details are loaded on demand</span></footer>
       </div>
@@ -76,6 +92,14 @@ export function createTrackDetailDialog(options = {}) {
   const lyricsResult = overlay.querySelector("[data-lyrics-result]");
   const moreInfoPlaceholder = overlay.querySelector('[data-detail-panel="more-info"] .lazy-placeholder');
   const moreInfoResult = overlay.querySelector("[data-more-info-result]");
+  const downloadPlaceholder = overlay.querySelector(".download-placeholder");
+  const downloadMessage = overlay.querySelector("[data-download-message]");
+  const downloadOptionsButton = overlay.querySelector("[data-load-download-options]");
+  const downloadOptionsContainer = overlay.querySelector("[data-download-options-container]");
+  const downloadQualitySelect = overlay.querySelector("[data-download-quality]");
+  const downloadOptionDetails = overlay.querySelector("[data-download-option-details]");
+  const downloadStartButton = overlay.querySelector("[data-start-download]");
+  const downloadTaskContainer = overlay.querySelector("[data-download-task]");
 
   function setTab(tab) {
     overlay.querySelectorAll("[data-detail-tab]").forEach((button) => {
@@ -204,6 +228,148 @@ export function createTrackDetailDialog(options = {}) {
     }
   }
 
+
+  function selectedDownloadOption() {
+    return downloadOptions.find((option) => option.id === downloadQualitySelect.value) ?? null;
+  }
+
+  function renderDownloadOptionDetails(option) {
+    downloadOptionDetails.replaceChildren();
+    if (!option) {
+      downloadStartButton.disabled = true;
+      return;
+    }
+    const parts = [
+      option.codec,
+      option.bitrateKbps ? Math.round(option.bitrateKbps) + " kbps" : "",
+      option.sampleRateHz ? (option.sampleRateHz / 1000).toLocaleString() + " kHz" : "",
+      option.bitDepth ? option.bitDepth + "-bit" : "",
+      option.sizeBytes ? (option.sizeBytes / (1024 * 1024)).toFixed(1) + " MB" : "",
+      option.sourceLabel
+    ].filter(Boolean);
+    const detail = document.createElement("p");
+    detail.textContent = parts.join(" · ") || option.format.toUpperCase();
+    downloadOptionDetails.append(detail);
+    downloadStartButton.disabled = false;
+  }
+
+  function renderDownloadTask(task) {
+    downloadTaskContainer.replaceChildren();
+    downloadTaskContainer.hidden = false;
+    const heading = document.createElement("p");
+    heading.className = "download-task-status";
+    const statusLabels = {
+      downloading: "Downloading",
+      completed: "Download ready",
+      failed: "Download failed",
+      cancelled: "Download cancelled"
+    };
+    heading.textContent = statusLabels[task.status] || task.status;
+    downloadTaskContainer.append(heading);
+
+    if (task.status === "downloading") {
+      const progress = document.createElement("progress");
+      progress.max = 100;
+      progress.value = task.progress ?? 0;
+      progress.className = "download-progress";
+      progress.setAttribute("aria-label", "Download progress");
+      downloadTaskContainer.append(progress);
+      const numbers = document.createElement("span");
+      numbers.className = "download-task-meta";
+      const loaded = (task.loadedBytes / (1024 * 1024)).toFixed(1) + " MB";
+      const total = task.totalBytes > 0 ? " / " + (task.totalBytes / (1024 * 1024)).toFixed(1) + " MB" : "";
+      numbers.textContent = loaded + total;
+      downloadTaskContainer.append(numbers);
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "text-action";
+      cancel.dataset.cancelDownload = "";
+      cancel.textContent = "[ Cancel ]";
+      downloadTaskContainer.append(cancel);
+    } else if (task.status === "failed" || task.status === "cancelled") {
+      const error = document.createElement("p");
+      error.className = "inline-error";
+      error.textContent = task.error || "The download did not complete.";
+      downloadTaskContainer.append(error);
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "text-action";
+      retry.dataset.retryDownload = "";
+      retry.textContent = "[ Retry download ]";
+      downloadTaskContainer.append(retry);
+    } else if (task.status === "completed") {
+      const filename = document.createElement("p");
+      filename.className = "download-task-meta";
+      filename.textContent = task.filename;
+      downloadTaskContainer.append(filename);
+    }
+  }
+
+  async function requestDownloadOptions() {
+    if (!activeTrack) return;
+    if (!downloadManager) {
+      downloadMessage.textContent = "No authorized audio source is connected to this app.";
+      downloadOptionsButton.disabled = true;
+      return;
+    }
+    const token = requestToken;
+    downloadOptionsButton.disabled = true;
+    downloadOptionsButton.textContent = "Checking audio sources...";
+    downloadMessage.textContent = "Checking for authorized audio variants...";
+    try {
+      const result = await downloadManager.getOptions(activeTrack);
+      if (token !== requestToken || overlay.hidden) return;
+      downloadOptions = result;
+      downloadQualitySelect.replaceChildren();
+      if (!downloadOptions.length) {
+        downloadOptionsContainer.hidden = true;
+        downloadPlaceholder.hidden = false;
+        downloadMessage.textContent = "No authorized audio source is available for this track.";
+        downloadOptionsButton.textContent = "[ Check again ]";
+        return;
+      }
+      for (const option of downloadOptions) {
+        const item = document.createElement("option");
+        item.value = option.id;
+        const specs = [
+          option.label,
+          option.format.toUpperCase(),
+          option.bitrateKbps ? Math.round(option.bitrateKbps) + " kbps" : ""
+        ].filter(Boolean);
+        item.textContent = [...new Set(specs)].join(" · ");
+        downloadQualitySelect.append(item);
+      }
+      downloadPlaceholder.hidden = true;
+      downloadOptionsContainer.hidden = false;
+      renderDownloadOptionDetails(selectedDownloadOption());
+    } catch (error) {
+      if (token !== requestToken || overlay.hidden) return;
+      downloadMessage.textContent = error instanceof Error ? error.message : "Audio options could not be loaded.";
+      downloadOptionsButton.textContent = "[ Retry ]";
+    } finally {
+      if (token === requestToken) downloadOptionsButton.disabled = false;
+    }
+  }
+
+  async function startTrackDownload(retry = false) {
+    if (!downloadManager || !activeTrack) return;
+    const option = retry ? null : selectedDownloadOption();
+    if (!retry && !option) return;
+    downloadStartButton.disabled = true;
+    try {
+      const handle = retry
+        ? downloadManager.retry(currentDownloadTaskId, { onUpdate: renderDownloadTask })
+        : downloadManager.start(activeTrack, option, { onUpdate: renderDownloadTask });
+      currentDownloadTaskId = handle.id;
+      const result = await handle.promise;
+      if (currentDownloadTaskId === handle.id && !overlay.hidden) renderDownloadTask(result);
+    } catch (error) {
+      downloadTaskContainer.hidden = false;
+      downloadTaskContainer.textContent = error instanceof Error ? error.message : "The download could not be started.";
+      downloadStartButton.disabled = false;
+    }
+  }
+
   async function requestTrackDetails() {
     if (!activeTrack) return;
     const token = requestToken;
@@ -290,6 +456,19 @@ export function createTrackDetailDialog(options = {}) {
       [lyricsPlaceholder, lyricsResult, "[ Show lyrics ]"],
       [moreInfoPlaceholder, moreInfoResult, "[ Search release information ]"]
     ]) {
+    downloadOptions = [];
+    currentDownloadTaskId = null;
+    downloadQualitySelect.replaceChildren();
+    downloadOptionDetails.replaceChildren();
+    downloadTaskContainer.replaceChildren();
+    downloadTaskContainer.hidden = true;
+    downloadOptionsContainer.hidden = true;
+    downloadPlaceholder.hidden = false;
+    downloadMessage.textContent = "Audio quality options are loaded only from explicitly authorized sources.";
+    downloadOptionsButton.disabled = false;
+    downloadOptionsButton.textContent = "[ Check available audio ]";
+    downloadStartButton.disabled = true;
+
       placeholder.hidden = false;
       container.hidden = true;
       container.replaceChildren();
@@ -322,7 +501,12 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");
     if (event.target.closest("[data-load-lyrics]")) requestMetadata("lyrics");
     if (event.target.closest("[data-load-more-info]")) requestMoreInfo();
+    if (event.target.closest("[data-load-download-options]")) requestDownloadOptions();
+    if (event.target.closest("[data-start-download]")) startTrackDownload();
+    if (event.target.closest("[data-cancel-download]") && currentDownloadTaskId) downloadManager?.cancel(currentDownloadTaskId);
+    if (event.target.closest("[data-retry-download]") && currentDownloadTaskId) startTrackDownload(true);
   });
+  downloadQualitySelect.addEventListener("change", () => renderDownloadOptionDetails(selectedDownloadOption()));
   document.addEventListener("keydown", (event) => {
     if (overlay.hidden) return;
     if (event.key === "Escape") { event.preventDefault(); close(); }

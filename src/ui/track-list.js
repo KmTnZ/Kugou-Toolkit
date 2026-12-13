@@ -58,6 +58,9 @@ export function renderTrackList(container, input, onTrackSelect) {
   sortButton.setAttribute("aria-expanded", "false");
 
   const searchInput = makeElement("input", "track-list-search");
+  const searchCount = makeElement("span", "track-list-search-count");
+  searchCount.hidden = true;
+  searchCount.setAttribute("aria-label", "Matching tracks");
   searchInput.type = "search";
   searchInput.placeholder = "Search by title or artist";
   searchInput.setAttribute("aria-label", "Search tracks by title or artist");
@@ -77,6 +80,7 @@ export function renderTrackList(container, input, onTrackSelect) {
 
   const syncToolbar = () => {
     searchInput.hidden = !searchOpen;
+    searchCount.hidden = !searchOpen || !query.trim();
     sortSelect.hidden = !sortOpen;
     searchButton.setAttribute("aria-expanded", String(searchOpen));
     searchButton.setAttribute("aria-pressed", String(searchOpen));
@@ -85,7 +89,7 @@ export function renderTrackList(container, input, onTrackSelect) {
   };
 
   actions.append(searchButton, sortButton);
-  toolbar.append(searchInput, sortSelect, actions);
+  toolbar.append(searchInput, searchCount, sortSelect, actions);
   const scroll = makeElement("div", "track-list-scroll");
   scroll.setAttribute("role", "list");
   scroll.setAttribute("aria-label", playlist.name + " tracks");
@@ -93,6 +97,8 @@ export function renderTrackList(container, input, onTrackSelect) {
 
   const renderRows = () => {
     const entries = filterAndSortTracks(playlist.tracks, query, sortOrder);
+    searchCount.textContent = query.trim() ? String(entries.length) : "";
+    searchCount.hidden = !searchOpen || !query.trim();
     scroll.replaceChildren();
     scroll.classList.toggle("is-empty", entries.length === 0);
     if (!entries.length) {

@@ -305,3 +305,8 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
 .venn-note{display:flex;align-items:center;gap:8px;line-height:1.55}
 .venn-empty-swatch{display:inline-block;flex:0 0 18px;width:18px;height:12px;border:1px solid rgba(150,157,174,.65);border-radius:3px;background:repeating-linear-gradient(135deg,rgba(150,157,174,.72) 0 2px,rgba(150,157,174,.12) 2px 5px)}
 .venn-empty-message{margin:8px 0 2px;color:var(--muted);font-size:12px;line-height:1.6}
+
+
+/* Subtle live count for an active track search. */
+.track-list-search-count{flex:0 0 auto;min-width:1ch;padding:0 2px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums;opacity:.72;text-align:right}
+.track-list-search-count[hidden]{display:none}

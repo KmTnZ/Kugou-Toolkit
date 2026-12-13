@@ -26,6 +26,22 @@ export function createVennDiagramConfig(result) {
   };
 }
 
+/**
+ * Classify a geometric circle-membership region using actual playlist data.
+ * A region inside one or more circles but absent from the exact membership
+ * groups is an empty intersection, not an implied track collection.
+ */
+export function getVennRegionInfo(members, groups) {
+  if (!members?.length) return { isInside: false, isEmpty: false, trackCount: 0 };
+  const key = members.slice().sort().join("|");
+  const group = groups.find((item) => item.playlistIds.slice().sort().join("|") === key);
+  return {
+    isInside: true,
+    isEmpty: !group || group.trackCount <= 0,
+    trackCount: group?.trackCount || 0
+  };
+}
+
 
 /**
  * Arrange four or more playlist sets in a compact radial Euler-style layout.

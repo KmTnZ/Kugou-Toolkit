@@ -87,7 +87,7 @@ test("normalizes artist detail responses wrapped in data.info arrays", async () 
   const artist = await fetchKugouArtist("artist-789", {
     fetchImpl: async () => jsonResponse({
       status: 1,
-      data: { info: [{ singerid: "artist-789", singername: "Example Artist", song_count: 42 }] }
+      data: { info: [{ SingerId: "artist-789", SingerName: "Example Artist", song_count: 42 }] }
     })
   });
 

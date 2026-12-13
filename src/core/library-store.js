@@ -22,9 +22,36 @@ function uniqueName(name, records, excludeId = null) {
 function withTrackTimes(input, playlistAddedAt) {
   const playlist = normalizePlaylist(input);
   const base = new Date(playlistAddedAt).getTime();
+  const rawTimes = playlist.tracks.map((track) => {
+    const stamp = track.addedAt ? new Date(track.addedAt).getTime() : NaN;
+    return Number.isFinite(stamp) ? stamp : null;
+  });
+  const times = rawTimes.slice();
+  const knownIndexes = rawTimes.map((value, index) => value === null ? -1 : index).filter((index) => index >= 0);
+
+  if (!knownIndexes.length) {
+    times.forEach((_, index) => { times[index] = base + index; });
+  } else {
+    for (let index = 0; index < times.length; index += 1) {
+      if (times[index] !== null) continue;
+      const previousIndex = [...Array(index).keys()].reverse().find((candidate) => times[candidate] !== null);
+      const nextIndex = rawTimes.findIndex((value, candidate) => candidate > index && value !== null);
+      if (previousIndex !== undefined && previousIndex >= 0 && nextIndex >= 0) {
+        const step = (rawTimes[nextIndex] - times[previousIndex]) / (nextIndex - previousIndex);
+        times[index] = Math.round(times[previousIndex] + step * (index - previousIndex));
+      } else if (previousIndex !== undefined && previousIndex >= 0) {
+        times[index] = times[previousIndex] + (index - previousIndex);
+      } else if (nextIndex >= 0) {
+        times[index] = rawTimes[nextIndex] - (nextIndex - index);
+      } else {
+        times[index] = base + index;
+      }
+    }
+  }
+
   const tracks = playlist.tracks.map((track, index) => normalizeTrack({
     ...track,
-    addedAt: track.addedAt || new Date(base + index).toISOString()
+    addedAt: track.addedAt || new Date(Number.isFinite(times[index]) ? times[index] : base + index).toISOString()
   }));
   return normalizePlaylist({ ...playlist, tracks });
 }

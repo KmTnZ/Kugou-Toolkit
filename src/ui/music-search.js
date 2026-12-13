@@ -78,6 +78,18 @@ export function createMusicSearch(root, options = {}) {
     currentDetail = value.detail;
     render();
   }
+  function captureSearchFocus() {
+    const input = root.querySelector(".music-search-input");
+    if (!input || document.activeElement !== input) return null;
+    return { start: input.selectionStart, end: input.selectionEnd };
+  }
+  function restoreSearchFocus(position) {
+    if (!position) return;
+    const input = root.querySelector(".music-search-input");
+    if (!input) return;
+    input.focus();
+    try { input.setSelectionRange(position.start, position.end); } catch {}
+  }
 
   function makeResultRow(type, item, index) {
     const row = node("button", "music-search-result");
@@ -142,7 +154,15 @@ export function createMusicSearch(root, options = {}) {
       clearTimeout(debounceId);
       debounceId = setTimeout(() => {
         if (query.trim()) runSearch();
-        else { requestToken += 1; results = { song: [], artist: [], album: [] }; loading = false; loadError = ""; render(); }
+        else {
+          const focus = captureSearchFocus();
+          requestToken += 1;
+          results = { song: [], artist: [], album: [] };
+          loading = false;
+          loadError = "";
+          render();
+          restoreSearchFocus(focus);
+        }
       }, 380);
     });
     root.append(searchBar);
@@ -294,6 +314,7 @@ export function createMusicSearch(root, options = {}) {
   }
 
   async function runSearch() {
+    const searchFocus = captureSearchFocus();
     const searchQuery = query.trim();
     const token = ++requestToken;
     clearTimeout(debounceId);
@@ -304,6 +325,7 @@ export function createMusicSearch(root, options = {}) {
       loading = false;
       loadError = "";
       render();
+      restoreSearchFocus(searchFocus);
       return;
     }
     loading = true;
@@ -312,6 +334,7 @@ export function createMusicSearch(root, options = {}) {
     pageByType = { song: 1, artist: 1, album: 1 };
     hasMoreByType = { song: false, artist: false, album: false };
     render();
+    restoreSearchFocus(searchFocus);
     const types = tab === "all" ? ["artist", "song", "album"] : [tab];
     try {
       const values = await Promise.all(types.map(async (type) => [type, await searchCatalog(searchQuery, type, 1)]));
@@ -325,7 +348,11 @@ export function createMusicSearch(root, options = {}) {
       if (token !== requestToken || disposed) return;
       loadError = error instanceof Error ? error.message : "搜索失败，请稍后重试。";
     } finally {
-      if (token === requestToken && !disposed) { loading = false; render(); }
+      if (token === requestToken && !disposed) {
+        loading = false;
+        render();
+        restoreSearchFocus(searchFocus);
+      }
     }
   }
 

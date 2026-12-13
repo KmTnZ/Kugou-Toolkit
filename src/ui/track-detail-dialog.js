@@ -17,8 +17,12 @@ export function createTrackDetailDialog(options = {}) {
   const loadLyrics = options.loadLyrics ?? (async () => { throw new Error("No lyrics provider is configured."); });
   const loadTrackDetails = options.loadTrackDetails ?? (async () => { throw new Error("No Kugou track-detail provider is configured."); });
   const loadMoreInfo = options.loadMoreInfo ?? (async () => { throw new Error("No recording metadata provider is configured."); });
-  const downloadManager = options.downloadManager ?? null;
-  let downloadOptions = [];
+  const downloadService = options.downloadService ?? null;
+  let bridgeHealth = null;
+  let currentLoginSessionId = null;
+  let loginPollTimer = null;
+  let downloadPollTimer = null;
+  let savedDownloadTaskId = null;
   let currentDownloadTaskId = null;
   let activeTrack = null;
   let requestToken = 0;
@@ -65,15 +69,25 @@ export function createTrackDetailDialog(options = {}) {
         </section>
         <section class="detail-panel" data-detail-panel="download" hidden>
           <div class="download-placeholder">
-            <p data-download-message>Paste a direct audio-file URL that you are permitted to save. This does not resolve Kugou share pages or bypass platform restrictions.</p>
-            <label class="download-source-label"><span>Direct audio URL</span><input type="url" inputmode="url" autocomplete="off" spellcheck="false" data-download-source-url placeholder="https://example.com/audio.mp3" aria-label="Direct audio file URL"></label>
-            <label class="download-permission"><input type="checkbox" data-download-permission> <span>I have permission to download this audio file.</span></label>
-            <button type="button" class="text-action" data-load-download-options>[ Check audio URL ]</button>
+            <p data-download-message>Connect to the local mgd bridge in Termux to use your existing Kugou login and download workflow.</p>
+            <div class="download-connection-row">
+              <span data-download-bridge-status>Connection not checked</span>
+              <button type="button" class="text-action" data-check-download-bridge>Check local connection</button>
+            </div>
+            <div class="download-login-panel" data-download-login-panel hidden>
+              <button type="button" class="button button-primary" data-start-kugou-login>Sign in with Kugou QR code</button>
+              <div class="download-qr-panel" data-download-qr-panel hidden>
+                <img data-download-qr-image alt="Kugou QR login code" />
+                <p data-download-login-status>Waiting for QR code...</p>
+                <button type="button" class="text-action" data-cancel-kugou-login>Cancel login</button>
+              </div>
+            </div>
           </div>
           <div class="download-options-container" data-download-options-container hidden>
             <label class="download-quality-label"><span>Audio quality</span><select data-download-quality aria-label="Audio quality"></select></label>
+            <label class="download-quality-label download-format-label"><span>Output format</span><select data-download-format aria-label="Output format"></select></label>
             <div class="download-option-details" data-download-option-details></div>
-            <button type="button" class="button button-primary download-start-button" data-start-download disabled>Download</button>
+            <button type="button" class="button button-primary download-start-button" data-start-download disabled>Download to this device</button>
             <div class="download-task" data-download-task hidden aria-live="polite"></div>
           </div>
         </section>
@@ -100,11 +114,17 @@ export function createTrackDetailDialog(options = {}) {
   const moreInfoResult = overlay.querySelector("[data-more-info-result]");
   const downloadPlaceholder = overlay.querySelector(".download-placeholder");
   const downloadMessage = overlay.querySelector("[data-download-message]");
-  const downloadSourceInput = overlay.querySelector("[data-download-source-url]");
-  const downloadPermissionInput = overlay.querySelector("[data-download-permission]");
-  const downloadOptionsButton = overlay.querySelector("[data-load-download-options]");
+  const downloadBridgeStatus = overlay.querySelector("[data-download-bridge-status]");
+  const downloadCheckButton = overlay.querySelector("[data-check-download-bridge]");
+  const downloadLoginPanel = overlay.querySelector("[data-download-login-panel]");
+  const downloadLoginButton = overlay.querySelector("[data-start-kugou-login]");
+  const downloadQrPanel = overlay.querySelector("[data-download-qr-panel]");
+  const downloadQrImage = overlay.querySelector("[data-download-qr-image]");
+  const downloadLoginStatus = overlay.querySelector("[data-download-login-status]");
+  const downloadCancelLoginButton = overlay.querySelector("[data-cancel-kugou-login]");
   const downloadOptionsContainer = overlay.querySelector("[data-download-options-container]");
   const downloadQualitySelect = overlay.querySelector("[data-download-quality]");
+  const downloadFormatSelect = overlay.querySelector("[data-download-format]");
   const downloadOptionDetails = overlay.querySelector("[data-download-option-details]");
   const downloadStartButton = overlay.querySelector("[data-start-download]");
   const downloadTaskContainer = overlay.querySelector("[data-download-task]");
@@ -118,6 +138,7 @@ export function createTrackDetailDialog(options = {}) {
     overlay.querySelectorAll("[data-detail-panel]").forEach((panel) => {
       panel.hidden = panel.dataset.detailPanel !== tab;
     });
+    if (tab === "download" && !bridgeHealth) void checkDownloadBridge();
   }
 
   function renderGenreResult(result) {
@@ -238,32 +259,155 @@ export function createTrackDetailDialog(options = {}) {
 
 
   function selectedDownloadOption() {
-    return downloadOptions.find((option) => option.id === downloadQualitySelect.value) ?? null;
+    return {
+      quality: downloadQualitySelect.value || "128",
+      format: downloadFormatSelect.value || "original"
+    };
   }
 
-  function renderDownloadOptionDetails(option) {
+  function renderDownloadOptionDetails(selection = selectedDownloadOption()) {
     downloadOptionDetails.replaceChildren();
-    if (!option) {
-      downloadStartButton.disabled = true;
+    const qualityLabel = downloadQualitySelect.selectedOptions[0]?.textContent || selection.quality;
+    const formatLabel = downloadFormatSelect.selectedOptions[0]?.textContent || selection.format;
+    const detail = document.createElement("p");
+    detail.textContent = qualityLabel + " · Output: " + formatLabel + " · Automatic quality fallback is disabled.";
+    downloadOptionDetails.append(detail);
+    downloadStartButton.disabled = !bridgeHealth?.authenticated;
+  }
+
+  function clearDownloadTimers() {
+    if (loginPollTimer) clearInterval(loginPollTimer);
+    if (downloadPollTimer) clearInterval(downloadPollTimer);
+    loginPollTimer = null;
+    downloadPollTimer = null;
+  }
+
+  function populateDownloadChoices(capabilities) {
+    downloadQualitySelect.replaceChildren();
+    downloadFormatSelect.replaceChildren();
+    for (const option of capabilities.qualities || []) {
+      const item = document.createElement("option");
+      item.value = option.value;
+      item.textContent = option.label;
+      downloadQualitySelect.append(item);
+    }
+    for (const option of capabilities.formats || []) {
+      const item = document.createElement("option");
+      item.value = option.value;
+      item.textContent = option.label;
+      downloadFormatSelect.append(item);
+    }
+    if ([...downloadQualitySelect.options].some((item) => item.value === "128")) {
+      downloadQualitySelect.value = "128";
+    }
+    downloadFormatSelect.value = "original";
+    renderDownloadOptionDetails();
+  }
+
+  async function checkDownloadBridge() {
+    if (!downloadService) {
+      downloadMessage.textContent = "The local mgd bridge is not configured in this app build.";
+      downloadBridgeStatus.textContent = "Unavailable";
       return;
     }
-    const parts = [
-      option.codec,
-      option.bitrateKbps ? Math.round(option.bitrateKbps) + " kbps" : "",
-      option.sampleRateHz ? (option.sampleRateHz / 1000).toLocaleString() + " kHz" : "",
-      option.bitDepth ? option.bitDepth + "-bit" : "",
-      option.sizeBytes ? (option.sizeBytes / (1024 * 1024)).toFixed(1) + " MB" : "",
-      option.sourceLabel
-    ].filter(Boolean);
-    const detail = document.createElement("p");
-    detail.textContent = parts.join(" · ") || option.format.toUpperCase();
-    downloadOptionDetails.append(detail);
-    downloadStartButton.disabled = false;
+    downloadCheckButton.disabled = true;
+    downloadBridgeStatus.textContent = "Checking...";
+    try {
+      bridgeHealth = await downloadService.health();
+      if (!bridgeHealth.connected) {
+        throw new Error("mgd was not found. Check the executable path in the Termux bridge command.");
+      }
+      downloadBridgeStatus.textContent = "Local mgd connected";
+      populateDownloadChoices(bridgeHealth);
+      downloadLoginPanel.hidden = !!bridgeHealth.authenticated;
+      downloadOptionsContainer.hidden = !bridgeHealth.authenticated;
+      downloadStartButton.disabled = !bridgeHealth.authenticated;
+      downloadMessage.textContent = bridgeHealth.authenticated
+        ? "Kugou is logged in on this device. Choose quality and output format below."
+        : "mgd is ready, but Kugou is not logged in. Sign in with the QR code below.";
+    } catch (error) {
+      bridgeHealth = null;
+      downloadBridgeStatus.textContent = "Not connected";
+      downloadLoginPanel.hidden = true;
+      downloadOptionsContainer.hidden = true;
+      downloadMessage.textContent = error instanceof Error
+        ? error.message
+        : "Start the local mgd bridge in Termux and retry.";
+    } finally {
+      downloadCheckButton.disabled = false;
+    }
+  }
+
+  async function pollKugouLogin(id) {
+    try {
+      const status = await downloadService.loginStatus(id);
+      if (status.status === "scanned") {
+        downloadLoginStatus.textContent = status.message || "QR code scanned. Confirm the login in Kugou.";
+        return;
+      }
+      downloadLoginStatus.textContent = status.message || "Waiting for you to scan the QR code...";
+      if (status.status === "completed" || status.authenticated) {
+        clearInterval(loginPollTimer);
+        loginPollTimer = null;
+        currentLoginSessionId = null;
+        downloadQrPanel.hidden = true;
+        await checkDownloadBridge();
+      } else if (status.status === "failed" || status.status === "cancelled") {
+        clearInterval(loginPollTimer);
+        loginPollTimer = null;
+        downloadLoginStatus.textContent = status.message || "QR login did not complete.";
+        downloadLoginButton.disabled = false;
+      }
+    } catch (error) {
+      clearInterval(loginPollTimer);
+      loginPollTimer = null;
+      downloadLoginStatus.textContent = error instanceof Error ? error.message : "Login status could not be checked.";
+      downloadLoginButton.disabled = false;
+    }
+  }
+
+  async function startKugouLogin() {
+    if (!downloadService) return;
+    downloadLoginButton.disabled = true;
+    downloadLoginStatus.textContent = "Requesting a Kugou QR code...";
+    downloadQrPanel.hidden = false;
+    try {
+      const session = await downloadService.startLogin();
+      if (session.authenticated) {
+        currentLoginSessionId = null;
+        downloadQrPanel.hidden = true;
+        await checkDownloadBridge();
+        return;
+      }
+      currentLoginSessionId = session.id;
+      downloadQrImage.src = downloadService.qrUrl(session.id) + "?v=" + Date.now();
+      downloadLoginStatus.textContent = "Open Kugou on your phone and scan this code. Confirm the login in the app.";
+      if (loginPollTimer) clearInterval(loginPollTimer);
+      loginPollTimer = setInterval(() => void pollKugouLogin(session.id), 1800);
+      void pollKugouLogin(session.id);
+    } catch (error) {
+      downloadLoginStatus.textContent = error instanceof Error ? error.message : "Could not start Kugou QR login.";
+      downloadLoginButton.disabled = false;
+    }
+  }
+
+  async function cancelKugouLogin() {
+    if (currentLoginSessionId && downloadService) {
+      try { await downloadService.cancelLogin(currentLoginSessionId); } catch {}
+    }
+    if (loginPollTimer) clearInterval(loginPollTimer);
+    loginPollTimer = null;
+    currentLoginSessionId = null;
+    downloadQrPanel.hidden = true;
+    downloadLoginButton.disabled = false;
   }
 
   function renderDownloadTask(task) {
     downloadTaskContainer.replaceChildren();
     downloadTaskContainer.hidden = false;
+    const normalizedStatus = task.status === "running" || task.status === "queued"
+      ? "downloading"
+      : task.status;
     const heading = document.createElement("p");
     heading.className = "download-task-status";
     const statusLabels = {
@@ -272,32 +416,26 @@ export function createTrackDetailDialog(options = {}) {
       failed: "Download failed",
       cancelled: "Download cancelled"
     };
-    heading.textContent = statusLabels[task.status] || task.status;
+    heading.textContent = task.message || statusLabels[normalizedStatus] || normalizedStatus;
     downloadTaskContainer.append(heading);
 
-    if (task.status === "downloading") {
+    if (normalizedStatus === "downloading") {
       const progress = document.createElement("progress");
       progress.max = 100;
       progress.value = task.progress ?? 0;
       progress.className = "download-progress";
       progress.setAttribute("aria-label", "Download progress");
       downloadTaskContainer.append(progress);
-      const numbers = document.createElement("span");
-      numbers.className = "download-task-meta";
-      const loaded = (task.loadedBytes / (1024 * 1024)).toFixed(1) + " MB";
-      const total = task.totalBytes > 0 ? " / " + (task.totalBytes / (1024 * 1024)).toFixed(1) + " MB" : "";
-      numbers.textContent = loaded + total;
-      downloadTaskContainer.append(numbers);
       const cancel = document.createElement("button");
       cancel.type = "button";
       cancel.className = "text-action";
       cancel.dataset.cancelDownload = "";
       cancel.textContent = "[ Cancel ]";
       downloadTaskContainer.append(cancel);
-    } else if (task.status === "failed" || task.status === "cancelled") {
+    } else if (normalizedStatus === "failed" || normalizedStatus === "cancelled") {
       const error = document.createElement("p");
       error.className = "inline-error";
-      error.textContent = task.error || "The download did not complete.";
+      error.textContent = task.error || task.message || "The download did not complete.";
       downloadTaskContainer.append(error);
       const retry = document.createElement("button");
       retry.type = "button";
@@ -305,77 +443,53 @@ export function createTrackDetailDialog(options = {}) {
       retry.dataset.retryDownload = "";
       retry.textContent = "[ Retry download ]";
       downloadTaskContainer.append(retry);
-    } else if (task.status === "completed") {
+      downloadStartButton.disabled = false;
+    } else if (normalizedStatus === "completed") {
       const filename = document.createElement("p");
       filename.className = "download-task-meta";
-      filename.textContent = task.filename;
+      filename.textContent = task.fileName || "Audio file ready";
       downloadTaskContainer.append(filename);
     }
   }
 
-  async function requestDownloadOptions() {
-    if (!activeTrack) return;
-    if (!downloadManager) {
-      downloadMessage.textContent = "No authorized audio source is connected to this app.";
-      downloadOptionsButton.disabled = true;
-      return;
-    }
-    const token = requestToken;
-    downloadOptionsButton.disabled = true;
-    downloadOptionsButton.textContent = "Checking audio sources...";
-    downloadMessage.textContent = "Checking for authorized audio variants...";
+  async function pollDownloadTask(id) {
     try {
-      const result = await downloadManager.getOptions(activeTrack, {
-        sourceUrl: downloadSourceInput.value,
-        userConfirmed: downloadPermissionInput.checked
-      });
-      if (token !== requestToken || overlay.hidden) return;
-      downloadOptions = result;
-      downloadQualitySelect.replaceChildren();
-      if (!downloadOptions.length) {
-        downloadOptionsContainer.hidden = true;
-        downloadPlaceholder.hidden = false;
-        downloadMessage.textContent = downloadSourceInput.value.trim()
-          ? "No usable direct audio file was found. Check the URL and permission confirmation."
-          : "Paste a direct audio-file URL to make a download option available.";
-        downloadOptionsButton.textContent = "[ Check again ]";
-        return;
+      const task = await downloadService.downloadStatus(id);
+      if (currentDownloadTaskId !== id || overlay.hidden) return;
+      renderDownloadTask(task);
+      if (task.status === "completed") {
+        clearInterval(downloadPollTimer);
+        downloadPollTimer = null;
+        downloadStartButton.disabled = false;
+        if (savedDownloadTaskId !== id) {
+          savedDownloadTaskId = id;
+          downloadService.saveFile(id);
+        }
+      } else if (task.status === "failed" || task.status === "cancelled") {
+        clearInterval(downloadPollTimer);
+        downloadPollTimer = null;
       }
-      for (const option of downloadOptions) {
-        const item = document.createElement("option");
-        item.value = option.id;
-        const specs = [
-          option.label,
-          option.format.toUpperCase(),
-          option.bitrateKbps ? Math.round(option.bitrateKbps) + " kbps" : ""
-        ].filter(Boolean);
-        item.textContent = [...new Set(specs)].join(" · ");
-        downloadQualitySelect.append(item);
-      }
-      downloadPlaceholder.hidden = true;
-      downloadOptionsContainer.hidden = false;
-      renderDownloadOptionDetails(selectedDownloadOption());
     } catch (error) {
-      if (token !== requestToken || overlay.hidden) return;
-      downloadMessage.textContent = error instanceof Error ? error.message : "Audio options could not be loaded.";
-      downloadOptionsButton.textContent = "[ Retry ]";
-    } finally {
-      if (token === requestToken) downloadOptionsButton.disabled = false;
+      clearInterval(downloadPollTimer);
+      downloadPollTimer = null;
+      downloadTaskContainer.hidden = false;
+      downloadTaskContainer.textContent = error instanceof Error ? error.message : "Download status could not be checked.";
+      downloadStartButton.disabled = false;
     }
   }
 
-  async function startTrackDownload(retry = false) {
-    if (!downloadManager || !activeTrack) return;
-    const option = retry ? null : selectedDownloadOption();
-    if (!retry && !option) return;
+  async function startTrackDownload() {
+    if (!downloadService || !activeTrack || !bridgeHealth?.authenticated) return;
     downloadStartButton.disabled = true;
+    downloadTaskContainer.hidden = false;
+    downloadTaskContainer.textContent = "Submitting the selected song to mgd...";
     try {
-      const handle = retry
-        ? downloadManager.retry(currentDownloadTaskId, { onUpdate: renderDownloadTask })
-        : downloadManager.start(activeTrack, option, { onUpdate: renderDownloadTask });
+      const handle = await downloadService.startDownload(activeTrack, selectedDownloadOption());
       currentDownloadTaskId = handle.id;
-      const result = await handle.promise;
-      if (currentDownloadTaskId === handle.id && !overlay.hidden) renderDownloadTask(result);
+      savedDownloadTaskId = null;
+      if (downloadPollTimer) clearInterval(downloadPollTimer);
+      downloadPollTimer = setInterval(() => void pollDownloadTask(handle.id), 1500);
+      await pollDownloadTask(handle.id);
     } catch (error) {
       downloadTaskContainer.hidden = false;
       downloadTaskContainer.textContent = error instanceof Error ? error.message : "The download could not be started.";
@@ -493,19 +607,26 @@ export function createTrackDetailDialog(options = {}) {
       empty.textContent = "No producer information";
       producers.append(empty);
     }
-    downloadOptions = [];
+    clearDownloadTimers();
     currentDownloadTaskId = null;
+    currentLoginSessionId = null;
+    savedDownloadTaskId = null;
+    bridgeHealth = null;
+    downloadQrImage.removeAttribute("src");
+    downloadBridgeStatus.textContent = "Connection not checked";
+    downloadLoginStatus.textContent = "Waiting for QR code...";
+    downloadLoginPanel.hidden = true;
+    downloadQrPanel.hidden = true;
+    downloadLoginButton.disabled = false;
     downloadQualitySelect.replaceChildren();
+    downloadFormatSelect.replaceChildren();
     downloadOptionDetails.replaceChildren();
     downloadTaskContainer.replaceChildren();
     downloadTaskContainer.hidden = true;
     downloadOptionsContainer.hidden = true;
     downloadPlaceholder.hidden = false;
-    downloadMessage.textContent = "Paste a direct audio-file URL that you are permitted to save.";
-    downloadSourceInput.value = "";
-    downloadPermissionInput.checked = false;
-    downloadOptionsButton.disabled = false;
-    downloadOptionsButton.textContent = "[ Check available audio ]";
+    downloadMessage.textContent = "Connect to the local mgd bridge in Termux to use your existing Kugou login and download workflow.";
+    downloadCheckButton.disabled = false;
     downloadStartButton.disabled = true;
 
     for (const [placeholder, container, label] of [
@@ -531,6 +652,7 @@ export function createTrackDetailDialog(options = {}) {
   function close(reason = "manual") {
     if (overlay.hidden) return;
     requestToken += 1;
+    clearDownloadTimers();
     overlay.hidden = true;
     document.body.classList.remove("dialog-open");
     if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
@@ -567,12 +689,20 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");
     if (event.target.closest("[data-load-lyrics]")) requestMetadata("lyrics");
     if (event.target.closest("[data-load-more-info]")) requestMoreInfo();
-    if (event.target.closest("[data-load-download-options]")) requestDownloadOptions();
-    if (event.target.closest("[data-start-download]")) startTrackDownload();
-    if (event.target.closest("[data-cancel-download]") && currentDownloadTaskId) downloadManager?.cancel(currentDownloadTaskId);
-    if (event.target.closest("[data-retry-download]") && currentDownloadTaskId) startTrackDownload(true);
+    if (event.target.closest("[data-check-download-bridge]")) void checkDownloadBridge();
+    if (event.target.closest("[data-start-kugou-login]")) void startKugouLogin();
+    if (event.target.closest("[data-cancel-kugou-login]")) void cancelKugouLogin();
+    if (event.target.closest("[data-start-download]")) void startTrackDownload();
+    if (event.target.closest("[data-cancel-download]") && currentDownloadTaskId) {
+      void downloadService?.cancelDownload(currentDownloadTaskId);
+      if (downloadPollTimer) clearInterval(downloadPollTimer);
+      downloadPollTimer = null;
+      downloadStartButton.disabled = false;
+    }
+    if (event.target.closest("[data-retry-download]")) void startTrackDownload();
   });
-  downloadQualitySelect.addEventListener("change", () => renderDownloadOptionDetails(selectedDownloadOption()));
+  downloadQualitySelect.addEventListener("change", () => renderDownloadOptionDetails());
+  downloadFormatSelect.addEventListener("change", () => renderDownloadOptionDetails());
   document.addEventListener("keydown", (event) => {
     if (overlay.hidden) return;
     if (event.key === "Escape") { event.preventDefault(); close(); }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzePlaylists, getTrackIdentity } from "../src/analysis/playlist-analysis.js";
-import { createVennCircleLayout } from "../src/analysis/venn-layout.js";
+import { createVennCircleLayout, createVennDiagramConfig } from "../src/analysis/venn-layout.js";
 
 const track = (title, artists = ["Artist"], identifiers = []) => ({
   title, artists, identifiers
@@ -90,6 +90,29 @@ test("requires at least two playlists and rejects duplicate playlist IDs", () =>
   ]), /Duplicate playlist sourceId/);
 });
 
+
+test("keeps every selected playlist and full membership in the Venn diagram config", () => {
+  for (const count of [4, 5, 8, 12]) {
+    const ids = Array.from({ length: count }, (_, index) => `playlist-${index + 1}`);
+    const names = ids.map((id, index) => `Name ${index + 1}`);
+    const result = {
+      playlists: ids.map((id, index) => ({ id, name: names[index] })),
+      vennGroups: [
+        { playlistIds: [ids[0], ids[count - 1]], trackCount: 2 },
+        { playlistIds: ids, trackCount: 3 }
+      ]
+    };
+
+    const config = createVennDiagramConfig(result);
+    assert.deepEqual(config.ids, ids);
+    assert.deepEqual(config.names, names);
+    assert.deepEqual(config.groups.map((group) => group.playlistIds), [
+      [ids[0], ids[count - 1]],
+      ids
+    ]);
+    assert.deepEqual(config.groups.map((group) => group.trackCount), [2, 3]);
+  }
+});
 
 test("creates a visible circle for every playlist when the Venn diagram has four or more sets", () => {
   for (const count of [4, 5, 8, 12]) {

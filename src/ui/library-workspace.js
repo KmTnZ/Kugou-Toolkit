@@ -82,6 +82,7 @@ export function createLibraryWorkspace(root, options = {}) {
       input.maxLength = 80;
       input.value = initialValue || "";
       input.setAttribute("aria-label", title);
+      input.addEventListener("input", () => input.setCustomValidity(""));
       body.append(input);
     }, "保存", () => {
       const name = input.value.trim();
@@ -507,7 +508,24 @@ export function createLibraryWorkspace(root, options = {}) {
   });
 
   root.addEventListener("pointerdown", (event) => {
-    const card = event.target.closest("[data-playlist-id]");
+    const trackRow = event.target.closest(".library-track-row");
+    if (trackRow) {
+      const index = Number(trackRow.dataset.trackIndex);
+      pressTimer = setTimeout(() => {
+        if (disposed) return;
+        const item = currentRecord()?.playlist.tracks[index];
+        if (item) {
+          trackRow.classList.add("is-long-pressed");
+          modal("歌曲操作", item.title, (body) => {
+            const remove = actionButton("从歌单移除", "modal-remove-track", "library-modal-choice danger");
+            remove.dataset.trackIndex = String(index);
+            body.append(remove);
+          }, "关闭", () => true);
+        }
+      }, 560);
+      return;
+    }
+    const card = event.target.closest(".library-playlist-card[data-playlist-id]");
     if (!card || event.target.closest("button")) return;
     pressTimer = setTimeout(() => {
       if (disposed) return;
@@ -515,7 +533,7 @@ export function createLibraryWorkspace(root, options = {}) {
       performPlaylistAction(card.dataset.playlistId);
     }, 560);
   });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => root.addEventListener(type, () => {
+  ["pointerup", "pointercancel", "pointerleave", "pointermove"].forEach((type) => root.addEventListener(type, () => {
     if (pressTimer) clearTimeout(pressTimer);
     pressTimer = null;
   }));

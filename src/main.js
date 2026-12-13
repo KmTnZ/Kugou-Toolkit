@@ -850,7 +850,7 @@ function analysisPage() {
   const artists = creators.slice().sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40).map((creator,index) => '<button class="artist-chip" type="button" data-creator-index="' + index + '"><strong>' + esc(creator.name) + '</strong><span>' + creator.tracks.length + ' tracks</span></button>').join("");
   const graph = selected.length ? collaborationGraph(selected) : "";
   return '<section class="intro-row"><div><p class="eyebrow">COLLECTION OVERVIEW</p><h2>Explore your music collection.</h2><p>Choose which playlists contribute to the analysis. Every result below uses exactly this selection.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import music</button></section>' +
-    '<section class="panel"><div class="panel-heading"><div><h3>Analysis scope</h3><p>' + selected.length + ' of ' + items.length + ' playlist(s) selected</p></div><div class="export-actions"><button class="button button-quiet" id="analysis-select-all">Select all</button><button class="button button-quiet" id="analysis-select-none">Clear</button></div></div>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Analysis scope</h3><p>' + selected.length + ' of ' + items.length + ' playlist(s) selected</p></div><div class="export-actions"><button class="button button-quiet" id="analysis-select-all">' + (items.length > 0 && selected.length === items.length ? 'Clear selection' : 'Select all') + '</button></div></div>' +
     (items.length ? '<div class="selection-list">' + selector + '</div>' : empty("No playlists available","Import playlists first, then return here to analyze your collection.")) + '</section>' +
     (selected.length ? '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists</span><strong>' + selected.length + '</strong></article><article class="stat-card"><span class="stat-label">Tracks analyzed</span><strong>' + styleResult.totalTracks + '</strong></article><article class="stat-card"><span class="stat-label">Distinct styles</span><strong>' + styleResult.listeningProfile.distinctGenreCount + '</strong></article></section>' : '') +
     (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : selected.length === 1 ? '<section class="panel"><p>Select at least two playlists to compare collection overlap and membership.</p></section>' : '') +
@@ -1052,8 +1052,13 @@ function bindEvents() {
     state.currentAnalysis = null;
     render();
   }));
-  document.querySelector("#analysis-select-all")?.addEventListener("click", () => { state.analysisSelectedIds = playlists().map((item,index) => item.sourceId || "index-" + index); render(); });
-  document.querySelector("#analysis-select-none")?.addEventListener("click", () => { state.analysisSelectedIds = []; render(); });
+  document.querySelector("#analysis-select-all")?.addEventListener("click", () => {
+    const items = playlists();
+    const ids = items.map((item, index) => item.sourceId || "index-" + index);
+    const allSelected = ids.length > 0 && ids.every((id) => state.analysisSelectedIds.includes(id));
+    state.analysisSelectedIds = allSelected ? [] : ids;
+    render();
+  });
   document.querySelector("#add-selected-library")?.addEventListener("click", () => {
     const selected = playlists().filter((item, index) => state.selectedIds.includes(item.sourceId || "index-" + index));
     const records = library.list();

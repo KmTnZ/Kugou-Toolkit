@@ -12,6 +12,7 @@ export function normalizePlaylistOutKugou(source) {
     id: String(source.id || source.sourceUrl || "unknown"),
     tracks: source.tracks.map((track) => ({
       title: track.title || "Unknown track",
+      addedAt: track.addedAt ?? track.added_at ?? track.addTime ?? track.add_time ?? track.addtime ?? null,
       artists: track.artist ? String(track.artist).split(/[,，、]/).map((name) => name.trim()).filter(Boolean) : [],
       album: track.album || "",
       durationMs: Number.isFinite(Number(track.durationMs)) ? Number(track.durationMs) : null,

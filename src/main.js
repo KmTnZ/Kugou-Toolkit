@@ -4,7 +4,7 @@ import { createSettingsStore } from "./core/settings-store.js";
 import { parsePlaylistJson } from "./importers/playlist-json.js";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
-import { createVennCircleLayout, createVennDiagramConfig } from "./analysis/venn-layout.js";
+import { createVennCircleLayout, createVennDiagramConfig, getVennRegionInfo } from "./analysis/venn-layout.js";
 import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
 import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
@@ -173,7 +173,7 @@ function vennMarkup(result) {
         '</div>' +
       '</div>' +
       '<div class="venn-detail-panel" hidden></div>' +
-    '</div><p class="venn-note">Only non-empty regions are selectable. The selected region is highlighted and its count remains visible.</p></section>';
+    '</div><p class="venn-note"><span class="venn-empty-swatch" aria-hidden="true"></span>Hatched regions = 0 tracks. Geometric overlap does not always mean tracks exist in that exact combination.</p></section>';
 }
 
 function initVennCanvas(analysis) {
@@ -253,6 +253,7 @@ function initVennCanvas(analysis) {
   const matchingGroup = (members) => groups.find((group) =>
     regionKey(group.playlistIds) === regionKey(members)
   );
+  const regionInfoAt = (members) => getVennRegionInfo(members, groups);
   const screenToWorld = (x, y) => ({ x: (x - tx) / scale, y: (y - ty) / scale });
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -302,6 +303,55 @@ function initVennCanvas(analysis) {
     layerCtx.putImageData(image, 0, 0);
     return layer;
   };
+
+  // Pre-render empty membership combinations once; drawing and gestures only
+  // composite this lightweight layer, avoiding per-frame pixel classification.
+  const buildEmptyRegionsOverlay = () => {
+    const layer = document.createElement("canvas");
+    const factor = 2;
+    layer.width = world.w / factor;
+    layer.height = world.h / factor;
+    const layerCtx = layer.getContext("2d");
+    const image = layerCtx.createImageData(layer.width, layer.height);
+    const regions = new Map();
+    for (let y = 0; y < layer.height; y++) {
+      for (let x = 0; x < layer.width; x++) {
+        const wx = (x + 0.5) * factor;
+        const wy = (y + 0.5) * factor;
+        const members = membershipAt(wx, wy);
+        if (!members.length || !regionInfoAt(members).isEmpty) continue;
+        const key = regionKey(members);
+        const region = regions.get(key) || { members, area: 0, point: null, clearance: -1 };
+        region.area += factor * factor;
+        const clearance = Math.min(...circles.map((circle) =>
+          Math.abs(Math.hypot(wx - circle.x, wy - circle.y) - circle.r)
+        ));
+        if (clearance > region.clearance) {
+          region.clearance = clearance;
+          region.point = { x: wx, y: wy };
+        }
+        regions.set(key, region);
+        // Diagonal gray hatching distinguishes an empty geometric overlap
+        // without making it look like another populated playlist color.
+        if ((x + y) % 9 < 2) {
+          const offset = (y * layer.width + x) * 4;
+          image.data[offset] = 150;
+          image.data[offset + 1] = 157;
+          image.data[offset + 2] = 174;
+          image.data[offset + 3] = 118;
+        }
+      }
+    }
+    layerCtx.putImageData(image, 0, 0);
+    return {
+      canvas: layer,
+      labels: [...regions.values()]
+        .filter((region) => region.area >= 1500 && region.point)
+        .sort((a, b) => b.area - a.area)
+        .slice(0, 8)
+    };
+  };
+  const emptyRegionsOverlay = buildEmptyRegionsOverlay();
 
   const findVisibleLabelPosition = (members) => {
     const rect = viewport.getBoundingClientRect();
@@ -409,6 +459,14 @@ function initVennCanvas(analysis) {
       ctx.fill();
       ctx.globalAlpha = 1;
     });
+    ctx.drawImage(emptyRegionsOverlay.canvas, 0, 0, world.w, world.h);
+    emptyRegionsOverlay.labels.forEach((region) => {
+      ctx.font = "600 10px system-ui,sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(25,28,40,.82)";
+      ctx.fillText("0 tracks", region.point.x, region.point.y);
+    });
     if (selected && highlightCanvas) ctx.drawImage(highlightCanvas, 0, 0);
     circles.forEach((circle) => {
       ctx.beginPath();
@@ -476,22 +534,30 @@ function initVennCanvas(analysis) {
   const selectAt = (x, y) => {
     const point = screenToWorld(x, y);
     const members = membershipAt(point.x, point.y);
-    const group = matchingGroup(members);
-    if (!group || !group.trackCount) {
+    if (!members.length) {
       clearSelection();
       return;
     }
+    const info = regionInfoAt(members);
+    const group = matchingGroup(members) || { playlistIds: members, trackCount: 0 };
     if (selected && regionKey(selected.group.playlistIds) === regionKey(group.playlistIds)) {
       clearSelection();
       return;
     }
     if (animationFrame) cancelAnimationFrame(animationFrame);
-    selected = { group, members, worldLabel: findWorldLabelPosition(members) };
+    selected = { group, members, isEmpty: info.isEmpty, worldLabel: findWorldLabelPosition(members) };
     highlightCanvas = buildHighlight(members);
     animation = { from: { x, y }, started: performance.now() };
     lastLabelPosition = { x, y };
-    viewButton.hidden = false;
-    detail.hidden = true;
+    viewButton.hidden = info.isEmpty;
+    detail.hidden = !info.isEmpty;
+    if (info.isEmpty) {
+      detail.innerHTML = '<div class="panel-heading"><div><h4>Empty intersection</h4><p>' +
+        esc(members.map((id) => names[ids.indexOf(id)] || id).join(" ∩ ")) +
+        ' · 0 tracks</p></div><button class="icon-button" type="button" data-venn-close aria-label="Close details">×</button></div>' +
+        '<p class="venn-empty-message">These circles overlap geometrically, but no tracks belong to this exact playlist combination.</p>';
+      detail.querySelector("[data-venn-close]").addEventListener("click", () => { detail.hidden = true; });
+    }
     draw();
   };
 

@@ -4,6 +4,7 @@ import { createSettingsStore } from "./core/settings-store.js";
 import { parsePlaylistJson } from "./importers/playlist-json.js";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
+import { createVennCircleLayout } from "./analysis/venn-layout.js";
 import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
 import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
@@ -240,6 +241,7 @@ function initVennCanvas(analysis) {
       { id: ids[1], x: 300, y: 300, r: 185, name: names[1], color: "#ffb779" },
       { id: ids[2], x: 400, y: 300, r: 250, name: names[2], color: "#66d8c1" }
     ];
+    if (ids.length >= 4) return createVennCircleLayout(ids, names);
     return [
       { id: ids[0], x: 300, y: 250, r: 205, name: names[0], color: "#9b86ff" },
       { id: ids[1], x: 500, y: 250, r: 205, name: names[1], color: "#ffb779" },

@@ -36,3 +36,15 @@
 .download-qr-panel img{display:block;width:min(100%,260px);height:auto;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px;image-rendering:auto}
 .download-qr-panel p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
 .download-format-label{margin-top:12px}
+
+
+.download-help{margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:13px;background:var(--surface-raised);color:var(--text)}
+.download-help[hidden]{display:none}
+.download-help>summary,.download-help-first-time>summary{cursor:pointer;color:var(--text);font-size:12px;font-weight:700}
+.download-help>p,.download-help-first-time>p{margin:10px 0;color:var(--muted);font-size:11px;line-height:1.6}
+.download-help-label{font-weight:700}
+.download-help-command{display:grid;gap:4px;margin:8px 0}
+.download-help pre{max-width:100%;margin:0;padding:11px;overflow:auto;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.download-help code{font-size:10px;line-height:1.6}
+.download-help-first-time{margin:12px 0;padding-top:10px;border-top:1px solid var(--line)}
+.download-help-first-time pre{margin:9px 0}

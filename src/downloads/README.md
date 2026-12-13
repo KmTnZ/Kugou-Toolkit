@@ -44,6 +44,10 @@ control bypasses in a provider.
 The manager streams response chunks, reports byte progress, checks declared
 content length, rejects non-audio responses and empty files, limits buffered
 downloads to 128 MiB, and saves only after the full response has passed checks.
+Interrupted transfers are retried up to three times with a short exponential
+backoff. When the source supports HTTP Range and returns a valid Content-Range,
+the manager requests only the missing bytes; if the server ignores Range, it
+restarts the transfer rather than corrupting the file.
 Tasks expose `downloading`, `completed`, `failed`, and `cancelled` states.
 Failed and cancelled tasks can be retried. Browser downloads are saved through
 a temporary Blob URL, so the page must remain open until the save is triggered.

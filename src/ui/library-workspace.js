@@ -39,6 +39,7 @@ export function createLibraryWorkspace(root, options = {}) {
   let embeddedLoading = false;
   let embeddedError = "";
   let draggedPlaylistId = null;
+  let expandedTrashPlaylistId = null;
   let pressTimer = null;
   let suppressTrackClick = false;
   let touchDragging = false;
@@ -322,12 +323,38 @@ export function createLibraryWorkspace(root, options = {}) {
           : (entry.track?.artists || []).join(", ") + " · 单曲";
         row.append(el("div", "library-trash-info", ""));
         row.firstChild.append(el("strong", "", title), el("small", "", detail + " · 删除于 " + dateLabel(entry.deletedAt)));
+        if (entry.type === "playlist" && entry.record?.playlist) {
+          const viewSongs = actionButton(
+            expandedTrashPlaylistId === entry.id ? "收起歌曲" : "查看歌曲",
+            "view-trash-playlist",
+            "library-secondary-button"
+          );
+          viewSongs.dataset.trashId = entry.id;
+          row.append(viewSongs);
+        }
         const restore = actionButton("恢复", "restore-trash", "library-primary-button");
         restore.dataset.trashId = entry.id;
         const remove = actionButton("永久删除", "delete-trash", "library-text-danger");
         remove.dataset.trashId = entry.id;
         row.append(restore, remove);
         section.append(row);
+        if (entry.type === "playlist" && entry.record?.playlist && expandedTrashPlaylistId === entry.id) {
+          const contents = el("div", "library-trash-playlist-contents");
+          entry.record.playlist.tracks.forEach((track, index) => {
+            const trackRow = el("div", "library-trash-track-row");
+            trackRow.append(
+              el("span", "library-trash-track-index", String(index + 1).padStart(2, "0")),
+              el("span", "library-trash-track-title", track.title),
+              el("span", "library-trash-track-artist", (track.artists || []).join(", ") || "未知歌手"),
+              el("span", "library-trash-track-added", dateLabel(track.addedAt))
+            );
+            contents.append(trackRow);
+          });
+          if (!entry.record.playlist.tracks.length) {
+            contents.append(el("p", "library-empty-inline", "这个歌单没有歌曲。"));
+          }
+          section.append(contents);
+        }
       });
       root.append(section);
     }

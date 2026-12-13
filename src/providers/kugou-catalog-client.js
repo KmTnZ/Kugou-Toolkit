@@ -157,7 +157,7 @@ async function searchKugou(query, type, page, pageSize, options) {
   const items = rows.map(type === "song" ? normalizeSong : type === "album" ? normalizeAlbum : normalizeArtist).filter(Boolean);
   const reportedTotal = totalFrom(payload);
   const total = reportedTotal ?? ((page - 1) * pageSize + rows.length);
-  return { items, page, pageSize, total, hasMore: rows.length >= pageSize && (reportedTotal === null || page * pageSize < reportedTotal) };
+  return { items, page, pageSize, total, hasMore: reportedTotal === null ? rows.length >= pageSize : page * pageSize < reportedTotal };
 }
 
 async function searchMusicBrainzArtists(query, page, pageSize, options = {}) {
@@ -243,7 +243,7 @@ export async function fetchKugouArtistAlbums(artistId, page = 1, options = {}) {
   const items = rows.map(normalizeAlbum).filter(Boolean);
   const reportedTotal = totalFrom(payload);
   const total = reportedTotal ?? ((page - 1) * 20 + rows.length);
-  return { items, page, pageSize: 20, total, hasMore: rows.length >= 20 && (reportedTotal === null || page * 20 < reportedTotal) };
+  return { items, page, pageSize: 20, total, hasMore: reportedTotal === null ? rows.length >= 20 : page * 20 < reportedTotal };
 }
 
 export async function fetchKugouArtistSongs(artistId, page = 1, options = {}) {
@@ -263,5 +263,5 @@ export async function fetchKugouArtistSongs(artistId, page = 1, options = {}) {
   }));
   const reportedTotal = totalFrom(payload);
   const total = reportedTotal ?? ((page - 1) * 30 + rows.length);
-  return { items, page, pageSize: 30, total, hasMore: rows.length >= 30 && (reportedTotal === null || page * 30 < reportedTotal) };
+  return { items, page, pageSize: 30, total, hasMore: reportedTotal === null ? rows.length >= 30 : page * 30 < reportedTotal };
 }

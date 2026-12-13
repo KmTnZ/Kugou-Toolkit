@@ -22,7 +22,6 @@ export function createTrackDetailDialog(options = {}) {
   let currentLoginSessionId = null;
   let loginPollTimer = null;
   let downloadPollTimer = null;
-  let savedDownloadTaskId = null;
   let currentDownloadTaskId = null;
   let activeTrack = null;
   let requestToken = 0;
@@ -425,12 +424,6 @@ export function createTrackDetailDialog(options = {}) {
     downloadTaskContainer.append(heading);
 
     if (normalizedStatus === "downloading") {
-      const progress = document.createElement("progress");
-      progress.max = 100;
-      progress.value = task.progress ?? 0;
-      progress.className = "download-progress";
-      progress.setAttribute("aria-label", "Download progress");
-      downloadTaskContainer.append(progress);
       const cancel = document.createElement("button");
       cancel.type = "button";
       cancel.className = "text-action";
@@ -454,6 +447,12 @@ export function createTrackDetailDialog(options = {}) {
       filename.className = "download-task-meta";
       filename.textContent = task.fileName || "Audio file ready";
       downloadTaskContainer.append(filename);
+      if (task.sizeBytes) {
+        const size = document.createElement("p");
+        size.className = "download-task-meta";
+        size.textContent = (task.sizeBytes / (1024 * 1024)).toFixed(2) + " MB";
+        downloadTaskContainer.append(size);
+      }
       const save = document.createElement("button");
       save.type = "button";
       save.className = "button button-primary";
@@ -494,7 +493,6 @@ export function createTrackDetailDialog(options = {}) {
     try {
       const handle = await downloadService.startDownload(activeTrack, selectedDownloadOption());
       currentDownloadTaskId = handle.id;
-      savedDownloadTaskId = null;
       if (downloadPollTimer) clearInterval(downloadPollTimer);
       downloadPollTimer = setInterval(() => void pollDownloadTask(handle.id), 1500);
       await pollDownloadTask(handle.id);
@@ -618,7 +616,6 @@ export function createTrackDetailDialog(options = {}) {
     clearDownloadTimers();
     currentDownloadTaskId = null;
     currentLoginSessionId = null;
-    savedDownloadTaskId = null;
     bridgeHealth = null;
     downloadQrImage.removeAttribute("src");
     downloadBridgeStatus.textContent = "Connection not checked";

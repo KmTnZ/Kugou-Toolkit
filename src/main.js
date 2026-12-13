@@ -893,7 +893,7 @@ function render() {
   }
   if (page === "search") {
     catalogWorkspace = createMusicSearch(document.querySelector("#music-search-root"), {
-      searchCatalog: (query, type, pageNumber) => searchKugouCatalog(query, type, pageNumber),
+      searchCatalog: (query, type, pageNumber, requestOptions) => searchKugouCatalog(query, type, pageNumber, requestOptions),
       loadAlbum: (id, pageNumber) => fetchKugouAlbum(id, pageNumber),
       loadArtist: (id) => fetchKugouArtist(id),
       loadArtistAlbums: (id, pageNumber) => fetchKugouArtistAlbums(id, pageNumber),

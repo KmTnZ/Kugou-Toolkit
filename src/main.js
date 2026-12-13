@@ -392,6 +392,12 @@ function initVennCanvas(analysis) {
         { x: circle.x - circle.r - 30, y: circle.y }
       ];
       const width = ctx.measureText(circle.name).width + 14;
+      const centerX = tx + circle.x * scale;
+      const centerY = ty + circle.y * scale;
+      const radius = circle.r * scale;
+      // Do not keep a playlist label on-screen after its circle leaves the viewport.
+      if (centerX + radius < 0 || centerX - radius > rect.width ||
+          centerY + radius < 0 || centerY - radius > rect.height) return;
       let chosen = null;
       for (const point of candidates) {
         const x = tx + point.x * scale;

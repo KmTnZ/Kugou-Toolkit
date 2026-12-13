@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzePlaylists, getTrackIdentity } from "../src/analysis/playlist-analysis.js";
-import { createVennCircleLayout, createVennDiagramConfig } from "../src/analysis/venn-layout.js";
+import { createVennCircleLayout, createVennDiagramConfig, getVennRegionInfo } from "../src/analysis/venn-layout.js";
 
 const track = (title, artists = ["Artist"], identifiers = []) => ({
   title, artists, identifiers
@@ -126,4 +126,26 @@ test("creates a visible circle for every playlist when the Venn diagram has four
     assert.ok(circles.every((circle) => circle.y - circle.r >= 0 && circle.y + circle.r <= 600));
   }
   assert.throws(() => createVennCircleLayout(["a", "b", "c"], ["A", "B", "C"]), /at least four/);
+});
+
+
+test("classifies geometric intersections with no matching tracks as empty regions", () => {
+  const groups = [
+    { playlistIds: ["a"], trackCount: 4 },
+    { playlistIds: ["a", "b"], trackCount: 2 },
+    { playlistIds: ["b", "c"], trackCount: 1 }
+  ];
+
+  assert.deepEqual(getVennRegionInfo(["a", "b"], groups), {
+    isInside: true, isEmpty: false, trackCount: 2
+  });
+  assert.deepEqual(getVennRegionInfo(["a", "c"], groups), {
+    isInside: true, isEmpty: true, trackCount: 0
+  });
+  assert.deepEqual(getVennRegionInfo(["a", "b", "c"], groups), {
+    isInside: true, isEmpty: true, trackCount: 0
+  });
+  assert.deepEqual(getVennRegionInfo([], groups), {
+    isInside: false, isEmpty: false, trackCount: 0
+  });
 });

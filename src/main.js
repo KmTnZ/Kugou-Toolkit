@@ -14,6 +14,9 @@ import { createDownloadManager } from "./downloads/download-manager.js";
 import { createDirectAudioUrlProvider } from "./providers/direct-audio-download-provider.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
 import { fetchMusicBrainzTags, fetchMusicBrainzDetails } from "./providers/musicbrainz-client.js";
+import { searchKugouCatalog, fetchKugouAlbum, fetchKugouArtist, fetchKugouArtistAlbums, fetchKugouArtistSongs } from "./providers/kugou-catalog-client.js";
+import { createLibraryWorkspace } from "./ui/library-workspace.js";
+import { createMusicSearch } from "./ui/music-search.js";
 
 const settings = createSettingsStore(window.localStorage);
 const temporaryLibraryStorage = new Map();
@@ -25,9 +28,15 @@ const library = createLibraryStore(libraryStorage);
 const state = { page: "overview", imported: [], selectedIds: [], analysisSelectedIds: [], analysisSelectionInitialized: false, analysisPlaylists: [], currentAnalysis: null, importing: false, importInput: "", importStatus: [] };
 const HISTORY_MARKER = "__kugouToolkit";
 let restoringHistory = false;
+let libraryWorkspace = null;
+let catalogWorkspace = null;
 function writeHistory(layer = "page") {
   if (restoringHistory) return;
-  const snapshot = { page: state.page, layer };
+  const snapshot = {
+    page: state.page,
+    layer,
+    catalogDepth: state.page === "search" ? (catalogWorkspace?.depth ?? 0) : 0
+  };
   history.pushState({ ...(history.state || {}), [HISTORY_MARKER]: snapshot }, "", location.href);
 }
 function restoreHistory(event) {
@@ -35,11 +44,24 @@ function restoreHistory(event) {
   restoringHistory = true;
   const nextPage = snapshot?.page || "overview";
   if (dialog.isOpen()) dialog.close("history");
+
+  if (nextPage === "search" && state.page === "search" && catalogWorkspace) {
+    const targetDepth = Number.isInteger(snapshot?.catalogDepth) ? snapshot.catalogDepth : 0;
+    if (targetDepth < catalogWorkspace.depth) catalogWorkspace.handleHistoryDepth(targetDepth);
+    // Preserve the search workspace when stepping back through artist/album pages
+    // and through the track dialog's temporary history entries.
+    restoringHistory = false;
+    return;
+  }
   if (snapshot?.layer === "track-list" && nextPage === state.page) {
     // Keep the existing playlist panel in place when returning from a track dialog.
     restoringHistory = false;
     return;
   }
+  libraryWorkspace?.destroy();
+  libraryWorkspace = null;
+  catalogWorkspace?.destroy();
+  catalogWorkspace = null;
   document.querySelectorAll(".track-list-panel").forEach((panel) => panel.remove());
   state.page = nextPage;
   render();
@@ -67,12 +89,103 @@ const dialog = createTrackDetailDialog({
   },
   loadLyrics: async (track) => fetchLyrics(track),
   loadTrackDetails: async (track) => fetchKugouTrackDetails(track),
-  loadMoreInfo: async (track) => fetchMusicBrainzDetails(track)
+  loadMoreInfo: async (track) => fetchMusicBrainzDetails(track),
+  onOpenAlbum: (album) => openCatalogEntity("album", album),
+  onOpenArtist: (artist) => openCatalogEntity("artist", artist),
+  onAddToPlaylist: (track) => choosePlaylistForTrack(track)
 });
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
 }
+function choosePlaylistForTrack(track) {
+  const records = library.list();
+  const overlay = document.createElement("div");
+  overlay.className = "app-choice-overlay";
+  const panel = document.createElement("section");
+  panel.className = "app-choice-dialog";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
+  panel.setAttribute("aria-labelledby", "add-track-dialog-title");
+  const heading = document.createElement("div");
+  heading.className = "app-choice-heading";
+  const title = document.createElement("h2");
+  title.id = "add-track-dialog-title";
+  title.textContent = "Add to playlist";
+  const subtitle = document.createElement("p");
+  subtitle.textContent = track.title + " · " + (track.artists || []).join(", ");
+  heading.append(title, subtitle);
+  const list = document.createElement("div");
+  list.className = "app-choice-list";
+  const close = () => overlay.remove();
+  const add = (record) => {
+    const result = library.addTrack(record.id, track);
+    close();
+    notify(result.duplicate ? "This song is already in that playlist." : "Song added to " + record.playlist.name + ".", result.duplicate ? "info" : "success");
+    libraryWorkspace?.refresh();
+  };
+  if (records.length) {
+    records.forEach((record) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "app-choice-item";
+      const name = document.createElement("strong");
+      name.textContent = record.playlist.name;
+      const meta = document.createElement("small");
+      meta.textContent = record.playlist.trackCount + " tracks";
+      item.append(name, meta);
+      item.addEventListener("click", () => add(record));
+      list.append(item);
+    });
+  } else {
+    const empty = document.createElement("p");
+    empty.className = "app-choice-empty";
+    empty.textContent = "You have no playlists yet. Create one to add this song.";
+    list.append(empty);
+  }
+  const newPlaylist = document.createElement("div");
+  newPlaylist.className = "app-choice-create";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = 80;
+  input.placeholder = "New playlist name";
+  input.setAttribute("aria-label", "New playlist name");
+  const create = document.createElement("button");
+  create.type = "button";
+  create.className = "button button-primary";
+  create.textContent = "Create and add";
+  create.addEventListener("click", () => {
+    const name = input.value.trim();
+    if (!name) { input.setCustomValidity("Enter a playlist name."); input.reportValidity(); return; }
+    const record = library.create(name);
+    add(record);
+  });
+  input.addEventListener("input", () => input.setCustomValidity(""));
+  newPlaylist.append(input, create);
+  const footer = document.createElement("footer");
+  footer.className = "app-choice-footer";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "button button-quiet";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", close);
+  footer.append(cancel);
+  panel.append(heading, list, newPlaylist, footer);
+  overlay.append(panel);
+  overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+  document.body.append(overlay);
+  (records.length ? list.querySelector("button") : input)?.focus();
+}
+function openCatalogEntity(type, item) {
+  if (state.page !== "search") {
+    state.page = "search";
+    writeHistory("page");
+    render();
+  }
+  if (type === "album") catalogWorkspace?.openAlbum(item);
+  else catalogWorkspace?.openArtist(item);
+}
+
 function playlists() {
   const combined = state.imported.slice();
   const known = combined.map((playlist) => ({ playlist }));
@@ -127,7 +240,7 @@ function go(page) {
   render();
 }
 function nav() {
-  const glyph = { overview:"⌂", "playlist-analyzer":"↓", analysis:"◉", library:"▤", settings:"⚙" };
+  const glyph = { overview:"⌂", "playlist-analyzer":"↓", analysis:"◉", search:"⌕", library:"▤", settings:"⚙" };
   return APPLICATION_NAVIGATION.map((item) => {
     if (item.id === "lyrics") return "";
     return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph[item.id] + '</span><span>' + item.label + '</span></button>';
@@ -737,7 +850,7 @@ function analysisPage() {
   const artists = creators.slice().sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,40).map((creator,index) => '<button class="artist-chip" type="button" data-creator-index="' + index + '"><strong>' + esc(creator.name) + '</strong><span>' + creator.tracks.length + ' tracks</span></button>').join("");
   const graph = selected.length ? collaborationGraph(selected) : "";
   return '<section class="intro-row"><div><p class="eyebrow">COLLECTION OVERVIEW</p><h2>Explore your music collection.</h2><p>Choose which playlists contribute to the analysis. Every result below uses exactly this selection.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import music</button></section>' +
-    '<section class="panel"><div class="panel-heading"><div><h3>Analysis scope</h3><p>' + selected.length + ' of ' + items.length + ' playlist(s) selected</p></div><div class="export-actions"><button class="button button-quiet" id="analysis-select-all">Select all</button><button class="button button-quiet" id="analysis-select-none">Clear</button></div></div>' +
+    '<section class="panel"><div class="panel-heading"><div><h3>Analysis scope</h3><p>' + selected.length + ' of ' + items.length + ' playlist(s) selected</p></div><div class="export-actions"><button class="button button-quiet" id="analysis-select-all">' + (items.length > 0 && selected.length === items.length ? 'Clear selection' : 'Select all') + '</button></div></div>' +
     (items.length ? '<div class="selection-list">' + selector + '</div>' : empty("No playlists available","Import playlists first, then return here to analyze your collection.")) + '</section>' +
     (selected.length ? '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists</span><strong>' + selected.length + '</strong></article><article class="stat-card"><span class="stat-label">Tracks analyzed</span><strong>' + styleResult.totalTracks + '</strong></article><article class="stat-card"><span class="stat-label">Distinct styles</span><strong>' + styleResult.listeningProfile.distinctGenreCount + '</strong></article></section>' : '') +
     (state.currentAnalysis ? analysisMarkup(state.currentAnalysis) : selected.length === 1 ? '<section class="panel"><p>Select at least two playlists to compare collection overlap and membership.</p></section>' : '') +
@@ -745,9 +858,10 @@ function analysisPage() {
     '<section class="panel"><div class="panel-heading"><div><h3>Artist &amp; producer overview</h3><p>Tap a credited creator to inspect their tracks</p></div></div><div class="artist-grid viewport-list-scroll">' + artists + '</div><div id="creator-track-slot"></div></section>' + graph : '');
 }
 function libraryPage() {
-  const records = library.list();
-  const rows = records.map((record, index) => '<article class="library-row"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="library-row-info"><strong>' + esc(record.playlist.name) + '</strong><small>' + playlistCountLabel(record.playlist) + ' · Added ' + new Date(record.addedAt).toLocaleDateString() + '</small></div><button class="mini-button" data-library-view="' + esc(record.id) + '">Open</button><button class="mini-button" data-library-export="' + esc(record.id) + '">Export</button><button class="icon-button" data-library-remove="' + esc(record.id) + '" aria-label="Remove playlist">×</button></article>').join("");
-  return '<section class="intro-row"><div><p class="eyebrow">YOUR COLLECTION</p><h2>A home for your saved playlists.</h2><p>Saved playlists stay in this browser. Open a playlist, inspect its tracks, or export its data.</p></div><button class="button button-primary" data-page="playlist-analyzer">Import playlists</button></section><section class="panel"><div class="panel-heading"><div><h3>Saved playlists</h3><p>' + records.length + ' item(s) in your library</p></div><button class="button button-quiet" id="clear-library" ' + (records.length ? "" : "disabled") + '>Clear library</button></div>' + (records.length ? '<div class="library-list">' + rows + '</div>' : empty("No saved playlists","Use the Playlist Analyzer to import and save your first playlist.")) + '</section><div id="library-track-slot"></div>';
+  return '<div id="library-workspace" class="library-workspace-root"></div>';
+}
+function searchPage() {
+  return '<div id="music-search-root" class="music-search-root"></div>';
 }
 function settingsPage() {
   const current = settings.get();
@@ -759,14 +873,36 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 function render() {
+  libraryWorkspace?.destroy();
+  libraryWorkspace = null;
+  catalogWorkspace?.destroy();
+  catalogWorkspace = null;
   const page = state.page;
   document.documentElement.dataset.theme = settings.get().theme;
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
   const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Overview";
-  const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, library: libraryPage, settings: settingsPage })[page]();
+  const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, search: searchPage, library: libraryPage, settings: settingsPage })[page]();
   app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
+  if (page === "library") {
+    libraryWorkspace = createLibraryWorkspace(document.querySelector("#library-workspace"), {
+      library,
+      searchSongs: (query, pageNumber) => searchKugouCatalog(query, "song", pageNumber),
+      onTrackSelect: (track, trigger) => dialog.open(track, trigger)
+    });
+  }
+  if (page === "search") {
+    catalogWorkspace = createMusicSearch(document.querySelector("#music-search-root"), {
+      searchCatalog: (query, type, pageNumber) => searchKugouCatalog(query, type, pageNumber),
+      loadAlbum: (id, pageNumber) => fetchKugouAlbum(id, pageNumber),
+      loadArtist: (id) => fetchKugouArtist(id),
+      loadArtistAlbums: (id, pageNumber) => fetchKugouArtistAlbums(id, pageNumber),
+      loadArtistSongs: (id, pageNumber) => fetchKugouArtistSongs(id, pageNumber),
+      onTrackSelect: (track, trigger) => dialog.open(track, trigger),
+      onPushHistory: () => writeHistory("catalog-entity")
+    });
+  }
   if(state.currentAnalysis)initVennCanvas(state.currentAnalysis);
 }
 function showTracks(playlist, slot) {
@@ -916,8 +1052,13 @@ function bindEvents() {
     state.currentAnalysis = null;
     render();
   }));
-  document.querySelector("#analysis-select-all")?.addEventListener("click", () => { state.analysisSelectedIds = playlists().map((item,index) => item.sourceId || "index-" + index); render(); });
-  document.querySelector("#analysis-select-none")?.addEventListener("click", () => { state.analysisSelectedIds = []; render(); });
+  document.querySelector("#analysis-select-all")?.addEventListener("click", () => {
+    const items = playlists();
+    const ids = items.map((item, index) => item.sourceId || "index-" + index);
+    const allSelected = ids.length > 0 && ids.every((id) => state.analysisSelectedIds.includes(id));
+    state.analysisSelectedIds = allSelected ? [] : ids;
+    render();
+  });
   document.querySelector("#add-selected-library")?.addEventListener("click", () => {
     const selected = playlists().filter((item, index) => state.selectedIds.includes(item.sourceId || "index-" + index));
     const records = library.list();

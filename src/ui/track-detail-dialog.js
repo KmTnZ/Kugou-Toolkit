@@ -25,6 +25,9 @@ export function createTrackDetailDialog(options = {}) {
   let previousFocus = null;
   const onOpen = options.onOpen ?? (() => {});
   const onClose = options.onClose ?? (() => {});
+  const onOpenAlbum = options.onOpenAlbum ?? (() => {});
+  const onOpenArtist = options.onOpenArtist ?? (() => {});
+  const onAddToPlaylist = options.onAddToPlaylist ?? (() => {});
 
   const overlay = document.createElement("div");
   overlay.className = "track-dialog-overlay";
@@ -35,7 +38,7 @@ export function createTrackDetailDialog(options = {}) {
       <div class="track-dialog-scroll">
         <header class="track-dialog-header">
           <img class="track-cover" alt="" />
-          <div class="track-heading"><p class="eyebrow">TRACK DETAILS</p><h2 id="track-dialog-title"></h2><p class="track-artists"></p><p class="track-album"></p></div>
+          <div class="track-heading"><p class="eyebrow">TRACK DETAILS</p><h2 id="track-dialog-title"></h2><p class="track-artists"></p><p class="track-album"></p><div class="track-entity-actions"><button type="button" class="track-entity-action" data-add-track-to-playlist>Add to playlist</button></div></div>
         </header>
         <section class="track-id-lookup">
           <button type="button" class="text-action" data-load-track-details>[ Load song details by Kugou ID ]</button>
@@ -84,6 +87,7 @@ export function createTrackDetailDialog(options = {}) {
   const cover = overlay.querySelector(".track-cover");
   const artists = overlay.querySelector(".track-artists");
   const album = overlay.querySelector(".track-album");
+  const addTrackToPlaylistButton = overlay.querySelector("[data-add-track-to-playlist]");
   const producers = overlay.querySelector(".producer-chips");
   const duration = overlay.querySelector(".track-duration");
   const trackDetailsButton = overlay.querySelector("[data-load-track-details]");
@@ -434,8 +438,37 @@ export function createTrackDetailDialog(options = {}) {
     requestToken += 1;
     previousFocus = trigger ?? document.activeElement;
     title.textContent = activeTrack.title;
-    artists.textContent = activeTrack.artists.join(", ") || "Unknown artist";
-    album.textContent = activeTrack.album ?? "Album unavailable";
+    artists.replaceChildren();
+    if (activeTrack.artists.length) {
+      const artistId = activeTrack.identifiers.find((item) => item.provider === "kugou-artist-id")?.id ?? "";
+      activeTrack.artists.forEach((name, index) => {
+        if (index) artists.append(document.createTextNode(", "));
+        const link = document.createElement("button");
+        link.type = "button";
+        link.className = "track-entity-link";
+        link.dataset.openTrackArtist = name;
+        if (artistId && index === 0) link.dataset.artistId = artistId;
+        link.textContent = name;
+        artists.append(link);
+      });
+    } else {
+      artists.textContent = "Unknown artist";
+    }
+    album.replaceChildren();
+    if (activeTrack.album) {
+      album.append(document.createTextNode("Album · "));
+      const albumLink = document.createElement("button");
+      albumLink.type = "button";
+      albumLink.className = "track-entity-link";
+      albumLink.dataset.openTrackAlbum = activeTrack.album;
+      const albumId = activeTrack.identifiers.find((item) => item.provider === "kugou-album-id")?.id;
+      if (albumId) albumLink.dataset.albumId = albumId;
+      albumLink.textContent = activeTrack.album;
+      album.append(albumLink);
+    } else {
+      album.textContent = "Album unavailable";
+    }
+    addTrackToPlaylistButton.hidden = typeof options.onAddToPlaylist !== "function";
     duration.textContent = durationLabel(activeTrack.durationMs);
     trackDetailsResult.replaceChildren();
     trackDetailsResult.hidden = true;
@@ -508,6 +541,28 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target === overlay || event.target.closest("[data-dialog-close]")) return close();
     const tab = event.target.closest("[data-detail-tab]");
     if (tab) setTab(tab.dataset.detailTab);
+    const albumLink = event.target.closest("[data-open-track-album]");
+    if (albumLink && activeTrack) {
+      const albumId = albumLink.dataset.albumId;
+      close("history");
+      onOpenAlbum({
+        id: albumId || "",
+        name: albumLink.dataset.openTrackAlbum,
+        artist: activeTrack.artists.join(", "),
+        coverUrl: activeTrack.coverUrl
+      });
+    }
+    const artistLink = event.target.closest("[data-open-track-artist]");
+    if (artistLink && activeTrack) {
+      close("history");
+      onOpenArtist({
+        id: artistLink.dataset.artistId || "",
+        name: artistLink.dataset.openTrackArtist
+      });
+    }
+    if (event.target.closest("[data-add-track-to-playlist]") && activeTrack) {
+      onAddToPlaylist(activeTrack);
+    }
     if (event.target.closest("[data-load-track-details]")) requestTrackDetails();
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");
     if (event.target.closest("[data-load-lyrics]")) requestMetadata("lyrics");

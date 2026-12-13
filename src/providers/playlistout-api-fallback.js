@@ -8,6 +8,7 @@ function normalizeResolverTrack(track) {
   const hash = String(track?.hash ?? track?.FileHash ?? (/^[a-f\d]{32}$/i.test(rawId) ? rawId : "")).trim();
   return {
     title: track?.title ?? track?.name ?? track?.filename ?? "",
+    addedAt: track?.addedAt ?? track?.added_at ?? track?.addTime ?? track?.add_time ?? track?.addtime ?? track?.createTime ?? track?.create_time ?? null,
     artist: track?.artist ?? track?.artists ?? track?.singer ?? "",
     album: track?.album ?? track?.albumName ?? track?.album_name ?? "",
     durationMs: track?.durationMs != null && Number.isFinite(Number(track.durationMs))

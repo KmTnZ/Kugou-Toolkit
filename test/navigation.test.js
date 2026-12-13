@@ -2,15 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { APPLICATION_NAVIGATION, FEATURE_MODULES, getNavigationItem } from "../src/core/navigation.js";
 
-test("defines the five primary application navigation sections", () => {
+test("defines the six primary application navigation sections", () => {
   assert.deepEqual(APPLICATION_NAVIGATION.map((item) => item.id), [
-    "overview", "playlist-analyzer", "analysis", "library", "settings"
+    "overview", "playlist-analyzer", "analysis", "search", "library", "settings"
   ]);
 });
 
 test("labels import and analysis destinations clearly", () => {
   assert.equal(getNavigationItem("playlist-analyzer").label, "Music Import");
   assert.equal(getNavigationItem("analysis").label, "Analysis");
+  assert.equal(getNavigationItem("search").label, "Search");
 });
 
 test("does not expose a standalone Lyrics editor", () => {

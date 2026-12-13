@@ -1,6 +1,33 @@
 const VENN_COLORS = ["#9b86ff", "#ffb779", "#66d8c1", "#ff829b", "#79b9ff", "#d7a2ff", "#a8d978", "#f0d36d", "#79d9d9", "#e6a2d7"];
 
 /**
+ * Build the complete canvas configuration for the selected playlist sets.
+ * Never cap the list of sets here: the canvas layout handles arbitrary counts.
+ */
+export function createVennDiagramConfig(result) {
+  const ids = result.playlists.map((playlist) => playlist.id);
+  const names = result.playlists.map((playlist) => playlist.name);
+  const selectedIds = new Set(ids);
+  const groupsByMembership = new Map();
+
+  result.vennGroups.forEach((group) => {
+    const playlistIds = group.playlistIds.filter((id) => selectedIds.has(id));
+    const key = playlistIds.slice().sort().join("|");
+    if (!groupsByMembership.has(key)) {
+      groupsByMembership.set(key, { playlistIds, trackCount: 0 });
+    }
+    groupsByMembership.get(key).trackCount += group.trackCount;
+  });
+
+  return {
+    ids,
+    names,
+    groups: [...groupsByMembership.values()].filter((group) => group.trackCount > 0)
+  };
+}
+
+
+/**
  * Arrange four or more playlist sets in a compact radial Euler-style layout.
  * The geometry is intentionally a visual overview; exact track membership
  * remains sourced from analysis.vennGroups, not inferred from circle area.

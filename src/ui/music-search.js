@@ -368,20 +368,28 @@ export function createMusicSearch(root, options = {}) {
     onPushHistory();
     render();
     try {
-      const [artistInfo, songs, albums] = await Promise.all([
-        typeof loadArtist === "function" ? loadArtist(item.id) : Promise.resolve(item),
-        typeof loadArtistSongs === "function" ? loadArtistSongs(item.id, 1) : Promise.resolve({ items: [], hasMore: false, page: 1 }),
-        typeof loadArtistAlbums === "function" ? loadArtistAlbums(item.id, 1) : Promise.resolve({ items: [], hasMore: false, page: 1 })
+      const jobs = await Promise.allSettled([
+        typeof loadArtist === "function" && item.provider !== "musicbrainz" && item.id ? loadArtist(item.id) : Promise.resolve(item),
+        typeof loadArtistSongs === "function" && item.provider !== "musicbrainz" && item.id ? loadArtistSongs(item.id, 1) : Promise.resolve({ items: [], hasMore: false, page: 1 }),
+        typeof loadArtistAlbums === "function" && item.provider !== "musicbrainz" && item.id ? loadArtistAlbums(item.id, 1) : Promise.resolve({ items: [], hasMore: false, page: 1 })
       ]);
       if (disposed || currentDetail?.item.id !== item.id) return;
+      const valueAt = (index, fallback) => jobs[index].status === "fulfilled" ? jobs[index].value : fallback;
+      const artistInfo = valueAt(0, item);
+      const songs = valueAt(1, { items: [], hasMore: false, page: 1 });
+      const albums = valueAt(2, { items: [], hasMore: false, page: 1 });
       currentDetail.item = { ...item, ...artistInfo, name: artistInfo?.name || item.name };
-      currentDetail.songs = songs.items;
-      currentDetail.songsPage = songs.page;
-      currentDetail.songsMore = songs.hasMore;
-      currentDetail.albums = albums.items;
-      currentDetail.albumsPage = albums.page;
-      currentDetail.albumsMore = albums.hasMore;
+      currentDetail.songs = songs.items || [];
+      currentDetail.songsPage = songs.page || 1;
+      currentDetail.songsMore = Boolean(songs.hasMore);
+      currentDetail.albums = albums.items || [];
+      currentDetail.albumsPage = albums.page || 1;
+      currentDetail.albumsMore = Boolean(albums.hasMore);
+      const failed = jobs.some((job) => job.status === "rejected");
       currentDetail.loading = false;
+      currentDetail.error = failed && !currentDetail.songs.length && !currentDetail.albums.length
+        ? "歌手详情暂时无法加载，请稍后重试。"
+        : "";
       render();
     } catch (error) {
       if (disposed || currentDetail?.item.id !== item.id) return;

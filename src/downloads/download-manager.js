@@ -173,7 +173,7 @@ export function createDownloadManager({
 
             const contentRange = response.headers?.get?.("content-range") ?? "";
             if (response.status === 206) {
-              const rangeMatch = contentRange.match(/^bytes (\\d+)-(\\d+)\\/(\\d+|\\*)$/i);
+              const rangeMatch = contentRange.match(/^bytes (\d+)-(\d+)\/(\d+|\*)$/i);
               if (!rangeMatch || Number(rangeMatch[1]) !== loaded) {
                 throw new Error("The audio source returned an invalid partial response.");
               }

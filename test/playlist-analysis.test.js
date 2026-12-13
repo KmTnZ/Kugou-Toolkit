@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzePlaylists, getTrackIdentity } from "../src/analysis/playlist-analysis.js";
+import { createVennCircleLayout } from "../src/analysis/venn-layout.js";
 
 const track = (title, artists = ["Artist"], identifiers = []) => ({
   title, artists, identifiers
@@ -87,4 +88,19 @@ test("requires at least two playlists and rejects duplicate playlist IDs", () =>
   assert.throws(() => analyzePlaylists([
     playlist("A", [], "same"), playlist("B", [], "same")
   ]), /Duplicate playlist sourceId/);
+});
+
+
+test("creates a visible circle for every playlist when the Venn diagram has four or more sets", () => {
+  for (const count of [4, 5, 8, 12]) {
+    const ids = Array.from({ length: count }, (_, index) => `playlist-${index + 1}`);
+    const names = ids.map((id) => `Name ${id}`);
+    const circles = createVennCircleLayout(ids, names);
+    assert.equal(circles.length, count);
+    assert.deepEqual(circles.map((circle) => circle.id), ids);
+    assert.ok(circles.every((circle) => Number.isFinite(circle.x) && Number.isFinite(circle.y) && circle.r > 0));
+    assert.ok(circles.every((circle) => circle.x - circle.r >= 0 && circle.x + circle.r <= 800));
+    assert.ok(circles.every((circle) => circle.y - circle.r >= 0 && circle.y + circle.r <= 600));
+  }
+  assert.throws(() => createVennCircleLayout(["a", "b", "c"], ["A", "B", "C"]), /at least four/);
 });

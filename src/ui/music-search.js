@@ -210,7 +210,7 @@ export function createMusicSearch(root, options = {}) {
         if (artists.length) content.append(renderSection("artist", artists.slice(0, 5), "Related artists"));
         if (results.song.length) content.append(renderSection("song", results.song.slice(0, 8), "Related songs"));
         if (results.album.length) content.append(renderSection("album", results.album.slice(0, 5), "Related albums"));
-        if (loadError && hasAny) content.append(node("div", "music-search-error", "Some results could not be loaded. " + loadError));
+        if (loadError && hasAny) content.append(node("div", "music-search-error", "Some results could not be loaded. " + loadError), button("Retry", "music-search-retry", "retry"));
         if (hasAny && (hasMoreByType.song || hasMoreByType.artist || hasMoreByType.album)) {
           content.append(button(loading ? "Loading…" : "Load more results", "music-search-more-all", "more-all"));
         }
@@ -298,7 +298,7 @@ export function createMusicSearch(root, options = {}) {
     const requestedQuery = query.trim();
     const token = requestToken;
     const previousScrollTop = scrollContainer?.scrollTop ?? 0;
-    const targets = type === "all" ? ["artist", "song", "album"].filter((key) => hasMoreByType[key]) : [type];
+    const targets = type === "all" ? ["artist", "song", "album"].filter((key) => hasMoreByType[key]) : (hasMoreByType[type] ? [type] : []);
     if (!targets.length) return;
 
     paginationAbortController?.abort();

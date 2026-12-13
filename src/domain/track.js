@@ -78,9 +78,8 @@ export function normalizeTrack(input) {
   if (durationMs !== null && (!Number.isFinite(durationMs) || durationMs < 0)) throw new TypeError('Track "durationMs" must be a non-negative finite number.');
   const coverUrl = optionalText(input.coverUrl ?? input.cover ?? input.albumArt, "coverUrl");
   if (coverUrl && !/^https?:\/\//i.test(coverUrl)) throw new TypeError('Track "coverUrl" must be an HTTP or HTTPS URL.');
-  return Object.freeze({
+  const normalized = {
     title: requiredText(input.title, "title"),
-    addedAt: optionalDate(input.addedAt),
     artists: normalizeArtists(input.artists),
     producers: parseContributorNames(input.producers ?? input.producer),
     album: optionalText(input.album, "album"),
@@ -90,5 +89,8 @@ export function normalizeTrack(input) {
     identifiers: normalizeIdentifiers(input.identifiers),
     genres: normalizeGenres(input.genres),
     styleEvidence: normalizeStyleEvidence(input.styleEvidence)
-  });
+  };
+  const addedAt = optionalDate(input.addedAt);
+  if (addedAt) normalized.addedAt = addedAt;
+  return Object.freeze(normalized);
 }

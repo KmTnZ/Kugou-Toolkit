@@ -78,7 +78,7 @@ export async function fetchMusicBrainzDetails(track, options = {}) {
   if (!track || !track.title || !Array.isArray(track.artists) || !track.artists.length) {
     throw new TypeError("A track title and artist are required for release lookup.");
   }
-  const root = (options.apiRoot ?? API_ROOT).replace(/\\/$/, "");
+  const root = (options.apiRoot ?? API_ROOT).replace(/\/$/, "");
   const query = 'recording:"' + track.title.replace(/["\\\\]/g, " ") +
     '" AND artist:"' + track.artists[0].replace(/["\\\\]/g, " ") + '"';
   const searchUrl = root + "/recording/?" + new URLSearchParams({ query, fmt: "json", limit: "5" });

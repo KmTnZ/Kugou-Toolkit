@@ -16,6 +16,7 @@ export function createTrackDetailDialog(options = {}) {
   const loadGenres = options.loadGenres ?? (async () => { throw new Error("No genre metadata provider is configured."); });
   const loadLyrics = options.loadLyrics ?? (async () => { throw new Error("No lyrics provider is configured."); });
   const loadTrackDetails = options.loadTrackDetails ?? (async () => { throw new Error("No Kugou track-detail provider is configured."); });
+  const loadMoreInfo = options.loadMoreInfo ?? (async () => { throw new Error("No recording metadata provider is configured."); });
   let activeTrack = null;
   let requestToken = 0;
   let previousFocus = null;
@@ -41,6 +42,7 @@ export function createTrackDetailDialog(options = {}) {
         <nav class="detail-tabs" aria-label="Track information">
           <button type="button" class="detail-tab is-active" data-detail-tab="genres" aria-selected="true">Genre &amp; Tags</button>
           <button type="button" class="detail-tab" data-detail-tab="lyrics" aria-selected="false">Lyrics</button>
+          <button type="button" class="detail-tab" data-detail-tab="more-info" aria-selected="false">More info</button>
         </nav>
         <section class="detail-panel" data-detail-panel="genres">
           <div class="lazy-placeholder"><p>Genre information has not been requested.</p><button type="button" class="text-action" data-load-genres>[ Show genre &amp; tags ]</button></div>
@@ -49,6 +51,10 @@ export function createTrackDetailDialog(options = {}) {
         <section class="detail-panel" data-detail-panel="lyrics" hidden>
           <div class="lazy-placeholder"><p>Lyrics have not been requested.</p><button type="button" class="text-action" data-load-lyrics>[ Show lyrics ]</button></div>
           <div class="lazy-result lyrics-result" data-lyrics-result hidden></div>
+        </section>
+        <section class="detail-panel" data-detail-panel="more-info" hidden>
+          <div class="lazy-placeholder"><p>Release information has not been requested.</p><button type="button" class="text-action" data-load-more-info>[ Search release information ]</button></div>
+          <div class="lazy-result track-more-info" data-more-info-result hidden></div>
         </section>
         <footer class="track-dialog-footer"><span class="track-duration"></span><span>Details are loaded on demand</span></footer>
       </div>
@@ -68,6 +74,8 @@ export function createTrackDetailDialog(options = {}) {
   const lyricsPlaceholder = overlay.querySelector('[data-detail-panel="lyrics"] .lazy-placeholder');
   const genreResult = overlay.querySelector("[data-genre-result]");
   const lyricsResult = overlay.querySelector("[data-lyrics-result]");
+  const moreInfoPlaceholder = overlay.querySelector('[data-detail-panel="more-info"] .lazy-placeholder');
+  const moreInfoResult = overlay.querySelector("[data-more-info-result]");
 
   function setTab(tab) {
     overlay.querySelectorAll("[data-detail-tab]").forEach((button) => {
@@ -126,6 +134,73 @@ export function createTrackDetailDialog(options = {}) {
       status.textContent = error instanceof Error ? error.message : "The request could not be completed.";
       placeholder.querySelector(".inline-error")?.remove();
       placeholder.append(status);
+    }
+  }
+
+
+  async function requestMoreInfo() {
+    if (!activeTrack) return;
+    const token = requestToken;
+    const button = moreInfoPlaceholder.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Searching release information...";
+    try {
+      const result = await loadMoreInfo(activeTrack);
+      if (token !== requestToken || overlay.hidden) return;
+      const releases = Array.isArray(result?.releases) ? result.releases : [];
+      const fields = [
+        ["Recording", result?.title],
+        ["Artist", Array.isArray(result?.artists) ? result.artists.join(", ") : result?.artists],
+        ["First release", result?.firstReleaseDate],
+        ["ISRC", Array.isArray(result?.isrcs) ? result.isrcs.join(", ") : result?.isrcs],
+        ["MusicBrainz ID", result?.recordingId]
+      ].filter(([, value]) => value !== null && value !== undefined && value !== "");
+      moreInfoResult.replaceChildren();
+      const addField = (label, value) => {
+        const item = document.createElement("div");
+        item.className = "track-more-info-item";
+        const key = document.createElement("span");
+        key.className = "track-more-info-label";
+        key.textContent = label;
+        const content = document.createElement("span");
+        content.className = "track-more-info-value";
+        content.textContent = String(value);
+        item.append(key, content);
+        moreInfoResult.append(item);
+      };
+      for (const [label, value] of fields) addField(label, value);
+      if (releases.length) {
+        const heading = document.createElement("h4");
+        heading.className = "track-release-heading";
+        heading.textContent = "Matched releases";
+        moreInfoResult.append(heading);
+        for (const release of releases) {
+          const parts = [release.title, release.date, release.country, release.trackCount ? release.trackCount + " tracks" : "", release.format].filter(Boolean);
+          addField("Release", parts.join(" · "));
+        }
+      }
+      if (!fields.length && !releases.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No matching release information was found.";
+        moreInfoResult.append(empty);
+      }
+      const source = document.createElement("p");
+      source.className = "track-more-info-source";
+      source.textContent = "Source: MusicBrainz · Community-maintained metadata";
+      moreInfoResult.append(source);
+      moreInfoPlaceholder.hidden = true;
+      moreInfoResult.hidden = false;
+    } catch (error) {
+      if (token !== requestToken || overlay.hidden) return;
+      button.disabled = false;
+      button.textContent = "[ Retry release information ]";
+      const status = document.createElement("p");
+      status.className = "inline-error";
+      status.textContent = error instanceof Error ? error.message : "Release information could not be loaded.";
+      moreInfoPlaceholder.querySelector(".inline-error")?.remove();
+      moreInfoPlaceholder.append(status);
+    } finally {
+      if (token === requestToken) button.disabled = false;
     }
   }
 
@@ -212,7 +287,8 @@ export function createTrackDetailDialog(options = {}) {
     }
     for (const [placeholder, container, label] of [
       [genrePlaceholder, genreResult, "[ Show genre & tags ]"],
-      [lyricsPlaceholder, lyricsResult, "[ Show lyrics ]"]
+      [lyricsPlaceholder, lyricsResult, "[ Show lyrics ]"],
+      [moreInfoPlaceholder, moreInfoResult, "[ Search release information ]"]
     ]) {
       placeholder.hidden = false;
       container.hidden = true;
@@ -245,6 +321,7 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target.closest("[data-load-track-details]")) requestTrackDetails();
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");
     if (event.target.closest("[data-load-lyrics]")) requestMetadata("lyrics");
+    if (event.target.closest("[data-load-more-info]")) requestMoreInfo();
   });
   document.addEventListener("keydown", (event) => {
     if (overlay.hidden) return;

@@ -11,7 +11,7 @@ import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
 import { renderTrackList } from "./ui/track-list.js";
 import { createCreatorNetwork } from "./ui/creator-network.js";
 import { fetchLyrics } from "./providers/lyrics-client.js";
-import { fetchMusicBrainzTags } from "./providers/musicbrainz-client.js";
+import { fetchMusicBrainzTags, fetchMusicBrainzDetails } from "./providers/musicbrainz-client.js";
 
 const settings = createSettingsStore(window.localStorage);
 const temporaryLibraryStorage = new Map();
@@ -62,7 +62,8 @@ const dialog = createTrackDetailDialog({
     throw new Error("No matching recording or community tags were found.");
   },
   loadLyrics: async (track) => fetchLyrics(track),
-  loadTrackDetails: async (track) => fetchKugouTrackDetails(track)
+  loadTrackDetails: async (track) => fetchKugouTrackDetails(track),
+  loadMoreInfo: async (track) => fetchMusicBrainzDetails(track)
 });
 
 function esc(value) {

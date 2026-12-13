@@ -112,3 +112,17 @@ test("cancels an in-flight response", async () => {
   const result = await handle.promise;
   assert.equal(result.status, "cancelled");
 });
+
+test("returns no variants when no authorized provider is configured", async () => {
+  const manager = createDownloadManager();
+  assert.deepEqual(await manager.getOptions({ title: "Track" }), []);
+});
+
+test("rejects provider variants that do not carry an authorization declaration", async () => {
+  const manager = createDownloadManager({
+    provider: {
+      getDownloadOptions: async () => [{ ...option, authorization: "unknown" }]
+    }
+  });
+  await assert.rejects(manager.getOptions({ title: "Track" }), /authorized/);
+});

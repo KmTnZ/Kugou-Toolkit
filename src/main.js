@@ -98,6 +98,94 @@ const dialog = createTrackDetailDialog({
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
 }
+function choosePlaylistForTrack(track) {
+  const records = library.list();
+  const overlay = document.createElement("div");
+  overlay.className = "app-choice-overlay";
+  const panel = document.createElement("section");
+  panel.className = "app-choice-dialog";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
+  panel.setAttribute("aria-labelledby", "add-track-dialog-title");
+  const heading = document.createElement("div");
+  heading.className = "app-choice-heading";
+  const title = document.createElement("h2");
+  title.id = "add-track-dialog-title";
+  title.textContent = "Add to playlist";
+  const subtitle = document.createElement("p");
+  subtitle.textContent = track.title + " · " + (track.artists || []).join(", ");
+  heading.append(title, subtitle);
+  const list = document.createElement("div");
+  list.className = "app-choice-list";
+  const close = () => overlay.remove();
+  const add = (record) => {
+    const result = library.addTrack(record.id, track);
+    close();
+    notify(result.duplicate ? "This song is already in that playlist." : "Song added to " + record.playlist.name + ".", result.duplicate ? "info" : "success");
+    libraryWorkspace?.refresh();
+  };
+  if (records.length) {
+    records.forEach((record) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "app-choice-item";
+      const name = document.createElement("strong");
+      name.textContent = record.playlist.name;
+      const meta = document.createElement("small");
+      meta.textContent = record.playlist.trackCount + " tracks";
+      item.append(name, meta);
+      item.addEventListener("click", () => add(record));
+      list.append(item);
+    });
+  } else {
+    const empty = document.createElement("p");
+    empty.className = "app-choice-empty";
+    empty.textContent = "You have no playlists yet. Create one to add this song.";
+    list.append(empty);
+  }
+  const newPlaylist = document.createElement("div");
+  newPlaylist.className = "app-choice-create";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = 80;
+  input.placeholder = "New playlist name";
+  input.setAttribute("aria-label", "New playlist name");
+  const create = document.createElement("button");
+  create.type = "button";
+  create.className = "button button-primary";
+  create.textContent = "Create and add";
+  create.addEventListener("click", () => {
+    const name = input.value.trim();
+    if (!name) { input.setCustomValidity("Enter a playlist name."); input.reportValidity(); return; }
+    const record = library.create(name);
+    add(record);
+  });
+  input.addEventListener("input", () => input.setCustomValidity(""));
+  newPlaylist.append(input, create);
+  const footer = document.createElement("footer");
+  footer.className = "app-choice-footer";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "button button-quiet";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", close);
+  footer.append(cancel);
+  panel.append(heading, list, newPlaylist, footer);
+  overlay.append(panel);
+  overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+  document.body.append(overlay);
+  (records.length ? list.querySelector("button") : input)?.focus();
+}
+function openCatalogEntity(type, item) {
+  if (state.page !== "search") {
+    state.page = "search";
+    writeHistory("page");
+    render();
+  }
+  if (type === "album") catalogWorkspace?.openAlbum(item);
+  else catalogWorkspace?.openArtist(item);
+}
+
 function playlists() {
   const combined = state.imported.slice();
   const known = combined.map((playlist) => ({ playlist }));

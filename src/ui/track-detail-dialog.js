@@ -73,6 +73,31 @@ export function createTrackDetailDialog(options = {}) {
               <span data-download-bridge-status>Connection not checked</span>
               <button type="button" class="text-action" data-check-download-bridge>Check local connection</button>
             </div>
+            <details class="download-help" data-download-help hidden>
+              <summary>How to connect Termux</summary>
+              <p>Run the bridge in Termux on the same Android device as this browser.</p>
+              <p class="download-help-label">Already installed? Start the local bridge:</p>
+              <div class="download-help-command">
+                <pre><code data-termux-start-command>cd ~/kugou-toolkit-mgd-bridge && ./mgd-bridge</code></pre>
+                <button type="button" class="text-action" data-copy-termux="start">Copy command</button>
+              </div>
+              <details class="download-help-first-time">
+                <summary>First-time setup</summary>
+                <p>Build the bridge in Termux. This does not install mgd itself; the existing executable must already be at <code>~/mgd/mgd</code>.</p>
+                <pre><code data-termux-setup-commands>pkg update
+pkg install golang
+mkdir -p ~/kugou-toolkit-mgd-bridge
+cd ~/kugou-toolkit-mgd-bridge
+curl -fL https://raw.githubusercontent.com/KmTnZ/Kugou-Toolkit/main/tools/mgd-bridge-source.tar.gz -o mgd-bridge-source.tar.gz
+tar -xzf mgd-bridge-source.tar.gz
+go test ./...
+go build -o mgd-bridge .
+./mgd-bridge</code></pre>
+                <button type="button" class="text-action" data-copy-termux="setup">Copy setup commands</button>
+                <p>Optional: install <code>ffmpeg</code> with <code>pkg install ffmpeg</code> if you need output format conversion.</p>
+              </details>
+              <p>Keep the Termux process running, then return here and select <strong>Check local connection</strong>. The bridge must stay on <code>127.0.0.1</code>; do not expose port <code>8765</code> to your network.</p>
+            </details>
             <div class="download-login-panel" data-download-login-panel hidden>
               <button type="button" class="button button-primary" data-start-kugou-login>Sign in with Kugou QR code</button>
               <div class="download-qr-panel" data-download-qr-panel hidden>
@@ -115,6 +140,7 @@ export function createTrackDetailDialog(options = {}) {
   const downloadMessage = overlay.querySelector("[data-download-message]");
   const downloadBridgeStatus = overlay.querySelector("[data-download-bridge-status]");
   const downloadCheckButton = overlay.querySelector("[data-check-download-bridge]");
+  const downloadHelp = overlay.querySelector("[data-download-help]");
   const downloadLoginPanel = overlay.querySelector("[data-download-login-panel]");
   const downloadLoginButton = overlay.querySelector("[data-start-kugou-login]");
   const downloadQrPanel = overlay.querySelector("[data-download-qr-panel]");
@@ -307,6 +333,8 @@ export function createTrackDetailDialog(options = {}) {
     if (!downloadService) {
       downloadMessage.textContent = "The local mgd bridge is not configured in this app build.";
       downloadBridgeStatus.textContent = "Unavailable";
+      downloadHelp.hidden = false;
+      downloadHelp.open = true;
       return;
     }
     downloadCheckButton.disabled = true;
@@ -317,6 +345,8 @@ export function createTrackDetailDialog(options = {}) {
         throw new Error("mgd was not found. Check the executable path in the Termux bridge command.");
       }
       downloadBridgeStatus.textContent = "Local mgd connected";
+      downloadHelp.hidden = true;
+      downloadHelp.open = false;
       populateDownloadChoices(bridgeHealth);
       downloadLoginPanel.hidden = !!bridgeHealth.authenticated;
       downloadOptionsContainer.hidden = !bridgeHealth.authenticated;
@@ -327,6 +357,8 @@ export function createTrackDetailDialog(options = {}) {
     } catch (error) {
       bridgeHealth = null;
       downloadBridgeStatus.textContent = "Not connected";
+      downloadHelp.hidden = false;
+      downloadHelp.open = true;
       downloadLoginPanel.hidden = true;
       downloadOptionsContainer.hidden = true;
       downloadMessage.textContent = error instanceof Error
@@ -619,6 +651,8 @@ export function createTrackDetailDialog(options = {}) {
     bridgeHealth = null;
     downloadQrImage.removeAttribute("src");
     downloadBridgeStatus.textContent = "Connection not checked";
+    downloadHelp.hidden = true;
+    downloadHelp.open = false;
     downloadLoginStatus.textContent = "Waiting for QR code...";
     downloadLoginPanel.hidden = true;
     downloadQrPanel.hidden = true;
@@ -694,6 +728,34 @@ export function createTrackDetailDialog(options = {}) {
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");
     if (event.target.closest("[data-load-lyrics]")) requestMetadata("lyrics");
     if (event.target.closest("[data-load-more-info]")) requestMoreInfo();
+    const copyTermuxButton = event.target.closest("[data-copy-termux]");
+    if (copyTermuxButton) {
+      const command = copyTermuxButton.dataset.copyTermux === "setup"
+        ? overlay.querySelector("[data-termux-setup-commands]")
+        : overlay.querySelector("[data-termux-start-command]");
+      if (command) {
+        const textToCopy = command.textContent.trim();
+        if (navigator.clipboard?.writeText) {
+          void navigator.clipboard.writeText(textToCopy).then(() => {
+            copyTermuxButton.textContent = "Copied";
+          }).catch(() => {
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(command);
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            copyTermuxButton.textContent = "Select and copy the highlighted command";
+          });
+        } else {
+          const selection = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(command);
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+          copyTermuxButton.textContent = "Select and copy the highlighted command";
+        }
+      }
+    }
     if (event.target.closest("[data-check-download-bridge]")) void checkDownloadBridge();
     if (event.target.closest("[data-start-kugou-login]")) void startKugouLogin();
     if (event.target.closest("[data-cancel-kugou-login]")) void cancelKugouLogin();

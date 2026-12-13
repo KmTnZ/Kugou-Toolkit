@@ -40,6 +40,8 @@ export function createLibraryWorkspace(root, options = {}) {
   let embeddedError = "";
   let draggedPlaylistId = null;
   let pressTimer = null;
+  let touchDragging = false;
+  let touchDragPointerId = null;
   let disposed = false;
   const preferenceKey = "kugou-toolkit-library-ui-v1";
   let skipAddConfirmation = false;
@@ -527,16 +529,62 @@ export function createLibraryWorkspace(root, options = {}) {
     }
     const card = event.target.closest(".library-playlist-card[data-playlist-id]");
     if (!card || event.target.closest("button")) return;
-    pressTimer = setTimeout(() => {
-      if (disposed) return;
-      card.classList.add("is-long-pressed");
-      performPlaylistAction(card.dataset.playlistId);
-    }, 560);
+    if (event.pointerType === "touch" || event.pointerType === "pen") {
+      touchDragPointerId = event.pointerId;
+      pressTimer = setTimeout(() => {
+        if (disposed) return;
+        touchDragging = true;
+        draggedPlaylistId = card.dataset.playlistId;
+        card.classList.add("is-dragging");
+        const drop = root.querySelector("[data-trash-drop]");
+        if (drop) drop.hidden = false;
+        try { card.setPointerCapture(event.pointerId); } catch {}
+      }, 460);
+    } else {
+      pressTimer = setTimeout(() => {
+        if (disposed) return;
+        card.classList.add("is-long-pressed");
+        performPlaylistAction(card.dataset.playlistId);
+      }, 560);
+    }
   });
-  ["pointerup", "pointercancel", "pointerleave", "pointermove"].forEach((type) => root.addEventListener(type, () => {
+
+  root.addEventListener("pointermove", (event) => {
+    if (!touchDragging || event.pointerId !== touchDragPointerId) {
+      if (pressTimer && !touchDragging) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+        touchDragPointerId = null;
+      }
+      return;
+    }
+    event.preventDefault();
+    const hovered = document.elementFromPoint(event.clientX, event.clientY);
+    const card = hovered?.closest(".library-playlist-card[data-playlist-id]");
+    const trash = hovered?.closest("[data-trash-drop]");
+    root.querySelectorAll(".is-drop-target").forEach((item) => item.classList.remove("is-drop-target"));
+    if (card && card.dataset.playlistId !== draggedPlaylistId) card.classList.add("is-drop-target");
+    if (trash) trash.classList.add("is-drop-target");
+  }, { passive: false });
+
+  root.addEventListener("pointerup", (event) => {
     if (pressTimer) clearTimeout(pressTimer);
     pressTimer = null;
-  }));
+    if (touchDragging && event.pointerId === touchDragPointerId) {
+      const hovered = document.elementFromPoint(event.clientX, event.clientY);
+      applyPlaylistDrop(hovered);
+      finishDrag();
+      touchDragging = false;
+    }
+    touchDragPointerId = null;
+  });
+  root.addEventListener("pointercancel", () => {
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+    if (touchDragging) finishDrag();
+    touchDragging = false;
+    touchDragPointerId = null;
+  });
 
   root.addEventListener("dragstart", (event) => {
     const card = event.target.closest("[data-playlist-id]");
@@ -556,12 +604,11 @@ export function createLibraryWorkspace(root, options = {}) {
     root.querySelectorAll(".is-drop-target").forEach((node) => node.classList.remove("is-drop-target"));
     (card || trash)?.classList.add("is-drop-target");
   });
-  root.addEventListener("drop", (event) => {
+  function applyPlaylistDrop(target) {
     if (!draggedPlaylistId) return;
-    event.preventDefault();
     const from = draggedPlaylistId;
-    const toCard = event.target.closest("[data-playlist-id]");
-    const trash = event.target.closest("[data-trash-drop]");
+    const toCard = target?.closest?.(".library-playlist-card[data-playlist-id]");
+    const trash = target?.closest?.("[data-trash-drop]");
     if (trash) {
       confirm("删除歌单", "这个歌单会移到回收站。", () => { library.remove(from); render(); });
     } else if (toCard && toCard.dataset.playlistId !== from) {
@@ -576,6 +623,11 @@ export function createLibraryWorkspace(root, options = {}) {
         render();
       }
     }
+  }
+  root.addEventListener("drop", (event) => {
+    if (!draggedPlaylistId) return;
+    event.preventDefault();
+    applyPlaylistDrop(event.target);
     finishDrag();
   });
   root.addEventListener("dragend", finishDrag);
@@ -592,6 +644,6 @@ export function createLibraryWorkspace(root, options = {}) {
     openPlaylist,
     refresh() { render(); },
     getCurrentPlaylist() { return currentRecord(); },
-    destroy() { disposed = true; if (pressTimer) clearTimeout(pressTimer); root.replaceChildren(); }
+    destroy() { disposed = true; if (pressTimer) clearTimeout(pressTimer); finishDrag(); root.replaceChildren(); }
   });
 }

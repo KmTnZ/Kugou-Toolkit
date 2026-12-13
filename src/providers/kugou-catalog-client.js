@@ -76,9 +76,11 @@ async function requestJson(url, options = {}) {
 function normalizeSong(item) {
   const title = text(first(item, ["SongName", "songname", "song_name", "filename", "FileName", "name"]));
   if (!title) return null;
-  const artistText = text(first(item, ["SingerName", "singername", "singerName", "artist", "author_name", "authors"]));
-  const artists = Array.isArray(item.artists) ? item.artists.map(text).filter(Boolean) :
-    artistText.split(/[&,，、/|]+/).map((name) => name.trim()).filter(Boolean);
+  const rawArtists = first(item, ["artists", "authors", "singers", "singer"]);
+  const artistText = text(first(item, ["SingerName", "singername", "singerName", "artist", "author_name"])) || text(rawArtists);
+  const artists = Array.isArray(rawArtists)
+    ? rawArtists.map((artist) => text(typeof artist === "object" ? first(artist, ["name", "singername", "author_name"]) : artist)).filter(Boolean)
+    : artistText.split(/[&,，、/|]+/).map((name) => name.trim()).filter(Boolean);
   const hash = text(first(item, ["FileHash", "filehash", "hash", "Hash"]));
   const songId = text(first(item, ["Audioid", "audio_id", "songid", "SongID", "id"]));
   const albumId = text(first(item, ["AlbumID", "album_id", "albumid"]));

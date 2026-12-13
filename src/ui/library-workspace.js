@@ -14,10 +14,15 @@ function dateLabel(value) {
   if (!value) return "Time unavailable";
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "Time unavailable";
-  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 function trackKey(track) {
   return (track.artists || []).join(", ") + " · " + track.title;
+}
+
+function countLabel(value, singular) {
+  const count = Number(value) || 0;
+  return count + " " + (count === 1 ? singular : singular + "s");
 }
 
 export function createLibraryWorkspace(root, options = {}) {
@@ -58,7 +63,7 @@ export function createLibraryWorkspace(root, options = {}) {
     header.append(el("h3", "", titleText), el("p", "", descriptionText));
     const body = el("div", "library-modal-body");
     const footer = el("footer", "library-modal-footer");
-    const cancel = el("button", "library-modal-cancel", "取消");
+    const cancel = el("button", "library-modal-cancel", "Cancel");
     cancel.type = "button";
     const confirm = el("button", "library-modal-confirm", confirmText);
     confirm.type = "button";
@@ -88,9 +93,9 @@ export function createLibraryWorkspace(root, options = {}) {
       input.setAttribute("aria-label", title);
       input.addEventListener("input", () => input.setCustomValidity(""));
       body.append(input);
-    }, "保存", () => {
+    }, "Save", () => {
       const name = input.value.trim();
-      if (!name) { input.setCustomValidity("请输入歌单名称"); input.reportValidity(); return false; }
+      if (!name) { input.setCustomValidity("Enter a playlist name"); input.reportValidity(); return false; }
       onSave(name);
       return true;
     });
@@ -98,7 +103,7 @@ export function createLibraryWorkspace(root, options = {}) {
     input?.select();
   }
 
-  function confirm(title, description, action, confirmLabel = "删除") {
+  function confirm(title, description, action, confirmLabel = "Delete") {
     modal(title, description, null, confirmLabel, () => { action(); return true; });
   }
 
@@ -130,7 +135,7 @@ export function createLibraryWorkspace(root, options = {}) {
     const sort = el("select", "library-sort");
     sort.setAttribute("aria-label", "Sort playlists");
     [
-      ["recent", "最近添加"], ["modified", "最近修改"], ["name", "按名称"], ["manual", "手动排序"]
+      ["recent", "Recently added"], ["modified", "Recently updated"], ["name", "By name"], ["manual", "Manual order"]
     ].forEach(([value, label]) => {
       const option = el("option", "", label);
       option.value = value;
@@ -138,18 +143,18 @@ export function createLibraryWorkspace(root, options = {}) {
       sort.append(option);
     });
     sort.addEventListener("change", () => { playlistSort = sort.value; render(); });
-    toolbar.append(sort, actionButton("回收站", "open-trash", "library-secondary-button"), actionButton("+ 新建歌单", "new-playlist", "library-primary-button"));
+    toolbar.append(sort, actionButton("Trash", "open-trash", "library-secondary-button"), actionButton("+ New playlist", "new-playlist", "library-primary-button"));
     header.append(toolbar);
     root.append(header);
 
     const summary = el("div", "library-summary-line");
-    summary.textContent = records.length + " 个歌单 · " + records.reduce((sum, record) => sum + record.playlist.trackCount, 0) + " 首歌曲";
+    summary.textContent = countLabel(records.length, "playlist") + " · " + countLabel(records.reduce((sum, record) => sum + record.playlist.trackCount, 0), "song");
     root.append(summary);
 
     const list = el("div", "library-playlist-grid");
     if (!sorted.length) {
       const empty = el("section", "library-empty");
-      empty.append(el("span", "library-empty-icon", "♫"), el("h3", "", "这里还没有歌单"), el("p", "", "新建一个歌单，或者从导入和搜索结果中添加。"), actionButton("新建歌单", "new-playlist", "library-primary-button"));
+      empty.append(el("span", "library-empty-icon", "♫"), el("h3", "", "No playlists yet"), el("p", "", "Create a playlist or add tracks from imports and search results."), actionButton("New playlist", "new-playlist", "library-primary-button"));
       list.append(empty);
     } else {
       sorted.forEach((record, index) => {
@@ -159,14 +164,14 @@ export function createLibraryWorkspace(root, options = {}) {
         card.append(el("div", "library-playlist-cover", "♫"));
         const info = el("div", "library-playlist-info");
         info.append(el("strong", "", record.playlist.name));
-        info.append(el("span", "", record.playlist.trackCount + " 首歌曲"));
-        info.append(el("small", "", "最近修改 · " + dateLabel(record.updatedAt)));
+        info.append(el("span", "", countLabel(record.playlist.trackCount, "song")));
+        info.append(el("small", "", "Last updated · " + dateLabel(record.updatedAt)));
         const open = actionButton("›", "open-playlist", "library-open-playlist");
         open.dataset.playlistId = record.id;
-        open.setAttribute("aria-label", "打开 " + record.playlist.name);
+        open.setAttribute("aria-label", "Open " + record.playlist.name);
         const more = actionButton("⋯", "playlist-actions", "library-more-button");
         more.dataset.playlistId = record.id;
-        more.setAttribute("aria-label", "更多操作");
+        more.setAttribute("aria-label", "More actions");
         card.append(info, open, more);
         list.append(card);
       });
@@ -175,7 +180,7 @@ export function createLibraryWorkspace(root, options = {}) {
 
     const drop = el("div", "library-trash-drop");
     drop.dataset.trashDrop = "true";
-    drop.textContent = "♲  拖到这里删除歌单";
+    drop.textContent = "♲  Drag a playlist here to delete it";
     drop.hidden = true;
     root.append(drop);
   }
@@ -186,11 +191,11 @@ export function createLibraryWorkspace(root, options = {}) {
     const playlist = record.playlist;
     const header = el("section", "library-detail-header");
     const top = el("div", "library-detail-top");
-    top.append(actionButton("‹ 返回 Library", "back-library", "library-back-button"));
+    top.append(actionButton("‹ Back to Library", "back-library", "library-back-button"));
     const actions = el("div", "library-detail-actions");
-    const rename = actionButton("重命名", "rename-playlist", "library-secondary-button");
+    const rename = actionButton("Rename", "rename-playlist", "library-secondary-button");
     rename.dataset.playlistId = record.id;
-    const add = actionButton("+ 添加歌曲", "toggle-add-songs", "library-primary-button");
+    const add = actionButton("+ Add tracks", "toggle-add-songs", "library-primary-button");
     actions.append(rename, add);
     top.append(actions);
     header.append(top);
@@ -198,25 +203,25 @@ export function createLibraryWorkspace(root, options = {}) {
     nameRow.append(el("div", "library-detail-cover", "♫"));
     const titleBlock = el("div", "library-detail-title");
     titleBlock.append(el("p", "eyebrow", "PLAYLIST"), el("h2", "", playlist.name),
-      el("p", "", playlist.trackCount + " 首歌曲 · 最近修改 " + dateLabel(record.updatedAt)));
+      el("p", "", countLabel(playlist.trackCount, "song") + " · Last updated " + dateLabel(record.updatedAt)));
     nameRow.append(titleBlock);
     header.append(nameRow);
     root.append(header);
 
     const addPanel = el("section", "library-add-panel");
     addPanel.hidden = view !== "playlist" || !showAddPanel;
-    addPanel.append(el("h3", "", "添加歌曲"), el("p", "", "这里仅搜索单曲，选择后会确认是否加入当前歌单。"));
+    addPanel.append(el("h3", "", "Add tracks"), el("p", "", "Search for individual tracks here. You will be asked to confirm before adding a selection to this playlist."));
     const searchRow = el("div", "library-embedded-search-row");
     const input = el("input", "library-embedded-search");
     input.type = "search";
-    input.placeholder = "搜索歌曲名称或歌手";
+    input.placeholder = "Search by track title or artist";
     input.value = embeddedQuery;
-    input.setAttribute("aria-label", "搜索歌曲并添加到当前歌单");
-    const searchButton = actionButton("搜索", "embedded-search", "library-primary-button");
+    input.setAttribute("aria-label", "Search for tracks to add to this playlist");
+    const searchButton = actionButton("Search", "embedded-search", "library-primary-button");
     searchRow.append(input, searchButton);
     addPanel.append(searchRow);
     const results = el("div", "library-embedded-results");
-    if (embeddedLoading) results.append(el("p", "library-inline-status", "正在搜索…"));
+    if (embeddedLoading) results.append(el("p", "library-inline-status", "Searching…"));
     else if (embeddedError) results.append(el("p", "library-inline-error", embeddedError));
     else if (embeddedResults.length) {
       embeddedResults.forEach((track, index) => {
@@ -224,20 +229,20 @@ export function createLibraryWorkspace(root, options = {}) {
         row.type = "button";
         row.dataset.embeddedIndex = String(index);
         const main = el("span", "library-embedded-result-main");
-        main.append(el("strong", "", track.title), el("small", "", (track.artists || []).join(", ") || "未知歌手"));
+        main.append(el("strong", "", track.title), el("small", "", (track.artists || []).join(", ") || "Unknown artist"));
         row.append(main, el("span", "library-add-mark", "+"));
         results.append(row);
       });
-      if (embeddedHasMore) results.append(actionButton("加载更多", "embedded-more", "library-load-more"));
+      if (embeddedHasMore) results.append(actionButton("Load more", "embedded-more", "library-load-more"));
     }
     addPanel.append(results);
     root.append(addPanel);
 
     const listHeader = el("div", "library-track-list-header");
-    listHeader.append(el("h3", "", "歌曲列表"));
+    listHeader.append(el("h3", "", "Track list"));
     const sort = el("select", "library-sort");
     sort.setAttribute("aria-label", "Sort tracks");
-    [["original","原始顺序"],["added","按添加时间"],["title","按名称"]].forEach(([value,label]) => {
+    [["original","Original order"],["added","Date added"],["title","By title"]].forEach(([value,label]) => {
       const option = el("option", "", label);
       option.value = value;
       option.selected = trackSort === value;
@@ -251,7 +256,7 @@ export function createLibraryWorkspace(root, options = {}) {
     if (trackSort === "added") tracks.sort((a, b) => new Date(a.track.addedAt || 0) - new Date(b.track.addedAt || 0));
     if (trackSort === "title") tracks.sort((a, b) => a.track.title.localeCompare(b.track.title, undefined, { sensitivity: "base", numeric: true }));
     const trackList = el("div", "library-track-rows");
-    if (!tracks.length) trackList.append(el("p", "library-empty-inline", "这个歌单还是空的，点“添加歌曲”开始收集。"));
+    if (!tracks.length) trackList.append(el("p", "library-empty-inline", "This playlist is empty. Select “Add tracks” to start building it."));
     tracks.forEach(({ track, index }) => {
       const row = el("article", "library-track-row");
       row.dataset.trackIndex = String(index);
@@ -267,8 +272,8 @@ export function createLibraryWorkspace(root, options = {}) {
         cover.replaceChildren(image);
       }
       const main = el("span", "library-track-main");
-      main.append(el("strong", "", track.title), el("small", "", (track.artists || []).join(", ") || "未知歌手"));
-      const meta = el("small", "library-track-added", "添加于 " + dateLabel(track.addedAt));
+      main.append(el("strong", "", track.title), el("small", "", (track.artists || []).join(", ") || "Unknown artist"));
+      const meta = el("small", "library-track-added", "Added " + dateLabel(track.addedAt));
       play.append(cover, main);
       row.append(play, meta, actionButton("⋯", "track-actions", "library-more-button"));
       row.lastElementChild.dataset.trackIndex = String(index);
@@ -290,11 +295,11 @@ export function createLibraryWorkspace(root, options = {}) {
   function renderTrash() {
     const header = el("section", "library-workspace-header");
     const heading = el("div", "library-workspace-heading");
-    heading.append(actionButton("‹ 返回 Library", "back-library", "library-back-button"),
-      el("p", "eyebrow", "RECENTLY DELETED"), el("h2", "", "回收站"),
-      el("p", "", "恢复最近删除的歌单或歌曲。"));
+    heading.append(actionButton("‹ Back to Library", "back-library", "library-back-button"),
+      el("p", "eyebrow", "RECENTLY DELETED"), el("h2", "", "Trash"),
+      el("p", "", "Restore recently deleted playlists or tracks."));
     header.append(heading);
-    const clear = actionButton("清空回收站", "empty-trash", "library-danger-button");
+    const clear = actionButton("Empty Trash", "empty-trash", "library-danger-button");
     clear.disabled = library.listTrash().length === 0;
     header.append(clear);
     root.append(header);
@@ -302,13 +307,13 @@ export function createLibraryWorkspace(root, options = {}) {
     const entries = library.listTrash();
     const groups = new Map();
     entries.forEach((entry) => {
-      const name = entry.playlistName || entry.record?.playlist?.name || "其他";
+      const name = entry.playlistName || entry.record?.playlist?.name || "Other";
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(entry);
     });
     if (!entries.length) {
       const empty = el("section", "library-empty");
-      empty.append(el("span", "library-empty-icon", "♲"), el("h3", "", "回收站是空的"), el("p", "", "删除的歌单和歌曲会暂时保留在这里。"));
+      empty.append(el("span", "library-empty-icon", "♲"), el("h3", "", "Trash is empty"), el("p", "", "Deleted playlists and tracks are kept here temporarily."));
       root.append(empty);
       return;
     }
@@ -317,24 +322,24 @@ export function createLibraryWorkspace(root, options = {}) {
       section.append(el("h3", "", name));
       group.forEach((entry) => {
         const row = el("article", "library-trash-row");
-        const title = entry.type === "playlist" ? entry.record?.playlist?.name || name : entry.track?.title || "已删除歌曲";
+        const title = entry.type === "playlist" ? entry.record?.playlist?.name || name : entry.track?.title || "Deleted track";
         const detail = entry.type === "playlist"
-          ? (entry.record?.playlist?.trackCount ?? 0) + " 首歌曲 · 整个歌单"
-          : (entry.track?.artists || []).join(", ") + " · 单曲";
+          ? countLabel(entry.record?.playlist?.trackCount ?? 0, "song") + " · Full playlist"
+          : (entry.track?.artists || []).join(", ") + " · Track";
         row.append(el("div", "library-trash-info", ""));
-        row.firstChild.append(el("strong", "", title), el("small", "", detail + " · 删除于 " + dateLabel(entry.deletedAt)));
+        row.firstChild.append(el("strong", "", title), el("small", "", detail + " · Deleted " + dateLabel(entry.deletedAt)));
         if (entry.type === "playlist" && entry.record?.playlist) {
           const viewSongs = actionButton(
-            expandedTrashPlaylistId === entry.id ? "收起歌曲" : "查看歌曲",
+            expandedTrashPlaylistId === entry.id ? "Hide tracks" : "View tracks",
             "view-trash-playlist",
             "library-secondary-button"
           );
           viewSongs.dataset.trashId = entry.id;
           row.append(viewSongs);
         }
-        const restore = actionButton("恢复", "restore-trash", "library-primary-button");
+        const restore = actionButton("Restore", "restore-trash", "library-primary-button");
         restore.dataset.trashId = entry.id;
-        const remove = actionButton("永久删除", "delete-trash", "library-text-danger");
+        const remove = actionButton("Delete permanently", "delete-trash", "library-text-danger");
         remove.dataset.trashId = entry.id;
         row.append(restore, remove);
         section.append(row);
@@ -345,13 +350,13 @@ export function createLibraryWorkspace(root, options = {}) {
             trackRow.append(
               el("span", "library-trash-track-index", String(index + 1).padStart(2, "0")),
               el("span", "library-trash-track-title", track.title),
-              el("span", "library-trash-track-artist", (track.artists || []).join(", ") || "未知歌手"),
+              el("span", "library-trash-track-artist", (track.artists || []).join(", ") || "Unknown artist"),
               el("span", "library-trash-track-added", dateLabel(track.addedAt))
             );
             contents.append(trackRow);
           });
           if (!entry.record.playlist.tracks.length) {
-            contents.append(el("p", "library-empty-inline", "这个歌单没有歌曲。"));
+            contents.append(el("p", "library-empty-inline", "This playlist has no tracks."));
           }
           section.append(contents);
         }
@@ -373,7 +378,7 @@ export function createLibraryWorkspace(root, options = {}) {
       embeddedPage = result.page;
       embeddedHasMore = result.hasMore;
     } catch (error) {
-      embeddedError = error instanceof Error ? error.message : "搜索失败，请重试。";
+      embeddedError = error instanceof Error ? error.message : "Search failed. Please try again.";
     } finally {
       embeddedLoading = false;
       render();
@@ -387,21 +392,21 @@ export function createLibraryWorkspace(root, options = {}) {
     if (!record) return;
     const addNow = () => {
       const result = library.addTrack(record.id, track);
-      if (result.duplicate) showNotice("这首歌已经在当前歌单里了。");
-      else showNotice("已添加到“" + record.playlist.name + "”。");
+      if (result.duplicate) showNotice("This track is already in this playlist.");
+      else showNotice("Added “" + record.playlist.name + "”.");
       embeddedResults = [];
       embeddedQuery = "";
       render();
     };
     if (skipAddConfirmation) { addNow(); return; }
     let checkbox;
-    modal("添加到歌单", "是否将《" + track.title + "》添加到《" + record.playlist.name + "》？", (body) => {
+    modal("Add to playlist", "Add “" + track.title + "” to “" + record.playlist.name + "”?", (body) => {
       const label = el("label", "library-modal-checkbox");
       checkbox = el("input");
       checkbox.type = "checkbox";
-      label.append(checkbox, el("span", "", "不再提示"));
+      label.append(checkbox, el("span", "", "Do not ask again"));
       body.append(label);
-    }, "确定", () => {
+    }, "Confirm", () => {
       if (checkbox.checked) {
         skipAddConfirmation = true;
         try { localStorage.setItem(preferenceKey, "skip-add-confirmation"); } catch {}
@@ -429,13 +434,13 @@ export function createLibraryWorkspace(root, options = {}) {
   function performPlaylistAction(id) {
     const record = library.list().find((item) => item.id === id);
     if (!record) return;
-    modal("歌单操作", record.playlist.name, (body) => {
-      const rename = actionButton("重命名", "modal-rename", "library-modal-choice");
+    modal("Playlist actions", record.playlist.name, (body) => {
+      const rename = actionButton("Rename", "modal-rename", "library-modal-choice");
       rename.dataset.playlistId = id;
-      const remove = actionButton("移到回收站", "modal-remove", "library-modal-choice danger");
+      const remove = actionButton("Move to Trash", "modal-remove", "library-modal-choice danger");
       remove.dataset.playlistId = id;
       body.append(rename, remove);
-    }, "关闭", () => true);
+    }, "Close", () => true);
   }
 
   root.addEventListener("click", (event) => {
@@ -461,7 +466,7 @@ export function createLibraryWorkspace(root, options = {}) {
     }
     const action = target.dataset.libraryAction;
     const id = target.dataset.playlistId;
-    if (action === "new-playlist") textPrompt("新建歌单", "输入一个名称，之后还可以随时重命名。", "", (name) => {
+    if (action === "new-playlist") textPrompt("New playlist", "Enter a name. You can rename it later.", "", (name) => {
       const record = library.create(name);
       activePlaylistId = record.id;
       view = "playlist";
@@ -473,7 +478,7 @@ export function createLibraryWorkspace(root, options = {}) {
     else if (action === "playlist-actions" && id) performPlaylistAction(id);
     else if (action === "rename-playlist" && id) {
       const record = library.list().find((item) => item.id === id);
-      if (record) textPrompt("重命名歌单", "修改后会立即保存。", record.playlist.name, (name) => { library.rename(id, name); render(); });
+      if (record) textPrompt("Rename playlist", "Changes are saved immediately.", record.playlist.name, (name) => { library.rename(id, name); render(); });
     } else if (action === "toggle-add-songs") { showAddPanel = !showAddPanel; render(); root.querySelector(".library-embedded-search")?.focus(); }
     else if (action === "embedded-search") runEmbeddedSearch();
     else if (action === "embedded-more") runEmbeddedSearch(true);
@@ -482,18 +487,18 @@ export function createLibraryWorkspace(root, options = {}) {
       const index = Number(target.dataset.trackIndex);
       const track = record?.playlist.tracks[index];
       if (!track) return;
-      modal("歌曲操作", track.title, (body) => {
-        const remove = actionButton("从歌单移除", "modal-remove-track", "library-modal-choice danger");
+      modal("Track actions", track.title, (body) => {
+        const remove = actionButton("Remove from playlist", "modal-remove-track", "library-modal-choice danger");
         remove.dataset.trackIndex = String(index);
         body.append(remove);
-      }, "关闭", () => true);
+      }, "Close", () => true);
     } else if (action === "restore-trash") {
       const restored = library.restoreTrash(target.dataset.trashId);
-      if (restored) { showNotice("已恢复。"); render(); }
+      if (restored) { showNotice("Restored."); render(); }
     } else if (action === "delete-trash") {
-      confirm("永久删除", "此操作无法撤销。", () => { library.deleteTrash(target.dataset.trashId); render(); });
+      confirm("Delete permanently", "This action cannot be undone.", () => { library.deleteTrash(target.dataset.trashId); render(); });
     } else if (action === "empty-trash") {
-      confirm("清空回收站", "回收站中的内容将被永久删除，无法恢复。", () => { library.clearTrash(); render(); });
+      confirm("Empty Trash", "Items in Trash will be permanently deleted and cannot be restored.", () => { library.clearTrash(); render(); });
     }
   });
 
@@ -503,25 +508,25 @@ export function createLibraryWorkspace(root, options = {}) {
       const id = rename.dataset.playlistId;
       const record = library.list().find((item) => item.id === id);
       root.querySelector(".library-modal-overlay")?.remove();
-      if (record) textPrompt("重命名歌单", "修改后会立即保存。", record.playlist.name, (name) => { library.rename(id, name); render(); });
+      if (record) textPrompt("Rename playlist", "Changes are saved immediately.", record.playlist.name, (name) => { library.rename(id, name); render(); });
       return;
     }
     const remove = event.target.closest("[data-library-action='modal-remove']");
     if (remove) {
       const id = remove.dataset.playlistId;
       root.querySelector(".library-modal-overlay")?.remove();
-      confirm("删除歌单", "歌单会移到回收站，可以之后恢复。", () => { library.remove(id); view = "playlists"; render(); });
+      confirm("Delete playlist", "This playlist will be moved to Trash. You can restore it later.", () => { library.remove(id); view = "playlists"; render(); });
       return;
     }
     const removeTrack = event.target.closest("[data-library-action='modal-remove-track']");
     if (removeTrack) {
       const index = Number(removeTrack.dataset.trackIndex);
       root.querySelector(".library-modal-overlay")?.remove();
-      confirm("移除歌曲", "这首歌会从当前歌单移除，并放入回收站。", () => {
+      confirm("Remove track", "This track will be removed from this playlist and moved to Trash.", () => {
         const record = currentRecord();
         if (record) library.removeTrack(record.id, index);
         render();
-      }, "移除");
+      }, "Remove");
     }
   });
 
@@ -534,11 +539,11 @@ export function createLibraryWorkspace(root, options = {}) {
       const index = Number(track.dataset.trackIndex);
       const item = currentRecord()?.playlist.tracks[index];
       if (!item) return;
-      modal("歌曲操作", item.title, (body) => {
-        const remove = actionButton("从歌单移除", "modal-remove-track", "library-modal-choice danger");
+      modal("Track actions", item.title, (body) => {
+        const remove = actionButton("Remove from playlist", "modal-remove-track", "library-modal-choice danger");
         remove.dataset.trackIndex = String(index);
         body.append(remove);
-      }, "关闭", () => true);
+      }, "Close", () => true);
     }
   });
 
@@ -552,11 +557,11 @@ export function createLibraryWorkspace(root, options = {}) {
         if (item) {
           suppressTrackClick = true;
           trackRow.classList.add("is-long-pressed");
-          modal("歌曲操作", item.title, (body) => {
-            const remove = actionButton("从歌单移除", "modal-remove-track", "library-modal-choice danger");
+          modal("Track actions", item.title, (body) => {
+            const remove = actionButton("Remove from playlist", "modal-remove-track", "library-modal-choice danger");
             remove.dataset.trackIndex = String(index);
             body.append(remove);
-          }, "关闭", () => true);
+          }, "Close", () => true);
         }
       }, 560);
       return;
@@ -644,7 +649,7 @@ export function createLibraryWorkspace(root, options = {}) {
     const toCard = target?.closest?.(".library-playlist-card[data-playlist-id]");
     const trash = target?.closest?.("[data-trash-drop]");
     if (trash) {
-      confirm("删除歌单", "这个歌单会移到回收站。", () => { library.remove(from); render(); });
+      confirm("Delete playlist", "This playlist will be moved to Trash.", () => { library.remove(from); render(); });
     } else if (toCard && toCard.dataset.playlistId !== from) {
       const ids = [...root.querySelectorAll(".library-playlist-card[data-playlist-id]")].map((item) => item.dataset.playlistId);
       const fromIndex = ids.indexOf(from);

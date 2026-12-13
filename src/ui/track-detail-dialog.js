@@ -451,11 +451,6 @@ export function createTrackDetailDialog(options = {}) {
       empty.textContent = "No producer information";
       producers.append(empty);
     }
-    for (const [placeholder, container, label] of [
-      [genrePlaceholder, genreResult, "[ Show genre & tags ]"],
-      [lyricsPlaceholder, lyricsResult, "[ Show lyrics ]"],
-      [moreInfoPlaceholder, moreInfoResult, "[ Search release information ]"]
-    ]) {
     downloadOptions = [];
     currentDownloadTaskId = null;
     downloadQualitySelect.replaceChildren();
@@ -469,6 +464,11 @@ export function createTrackDetailDialog(options = {}) {
     downloadOptionsButton.textContent = "[ Check available audio ]";
     downloadStartButton.disabled = true;
 
+    for (const [placeholder, container, label] of [
+      [genrePlaceholder, genreResult, "[ Show genre & tags ]"],
+      [lyricsPlaceholder, lyricsResult, "[ Show lyrics ]"],
+      [moreInfoPlaceholder, moreInfoResult, "[ Search release information ]"]
+    ]) {
       placeholder.hidden = false;
       container.hidden = true;
       container.replaceChildren();

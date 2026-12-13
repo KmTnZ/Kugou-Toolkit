@@ -28,6 +28,11 @@ function timestamp(value) {
   return Number.isFinite(date.getTime()) ? date.getFullYear() + (date.getMonth() + 1).toString().padStart(2, "0") + date.getDate().toString().padStart(2, "0") : "";
 }
 
+function countLabel(value, singular) {
+  const count = Number(value) || 0;
+  return count + " " + (count === 1 ? singular : singular + "s");
+}
+
 export function createMusicSearch(root, options = {}) {
   const searchCatalog = options.searchCatalog;
   const loadAlbum = options.loadAlbum;
@@ -53,11 +58,13 @@ export function createMusicSearch(root, options = {}) {
   let disposed = false;
   let debounceId = null;
   let scrollContainer = null;
+  let searchAbortController = null;
+  let paginationAbortController = null;
 
   const tabs = [
-    ["all", "综合"], ["song", "单曲"], ["artist", "歌手"], ["album", "专辑"]
+    ["all", "All"], ["song", "Songs"], ["artist", "Artists"], ["album", "Albums"]
   ];
-  const typeName = { song: "歌曲", artist: "歌手", album: "专辑" };
+  const typeName = { song: "Song", artist: "Artist", album: "Album" };
 
   function depth() { return detailsStack.length; }
   function snapshot() {
@@ -104,9 +111,9 @@ export function createMusicSearch(root, options = {}) {
     const secondary = type === "song"
       ? [...(item.artists || []), item.album].filter(Boolean).join(" · ")
       : type === "artist"
-        ? [item.disambiguation, item.area, item.songCount ? item.songCount + " 首歌曲" : ""].filter(Boolean).join(" · ")
-        : [item.artist, item.trackCount ? item.trackCount + " 首歌曲" : "", item.releaseDate].filter(Boolean).join(" · ");
-    text.append(node("small", "", secondary || (typeName[type] + "信息")));
+        ? [item.disambiguation, item.area, item.songCount ? countLabel(item.songCount, "song") : ""].filter(Boolean).join(" · ")
+        : [item.artist, item.trackCount ? countLabel(item.trackCount, "song") : "", item.releaseDate].filter(Boolean).join(" · ");
+    text.append(node("small", "", secondary || (typeName[type] + " information")));
     row.append(art, text, node("span", "music-search-result-arrow", "›"));
     return row;
   }
@@ -124,24 +131,24 @@ export function createMusicSearch(root, options = {}) {
     list.forEach((item, index) => rows.append(makeResultRow(type, item, index)));
     section.append(rows);
     if (tab !== "all" && hasMoreByType[type]) {
-      section.append(button(loading ? "正在加载…" : "加载更多", "music-search-more", "more-" + type));
+      section.append(button(loading ? "Loading…" : "Load more", "music-search-more", "more-" + type));
     }
     return section;
   }
 
   function renderSearch() {
     const header = node("section", "music-search-header");
-    header.append(node("p", "eyebrow", "DISCOVER MUSIC"), node("h2", "", "搜索音乐"), node("p", "", "搜索歌曲、歌手和专辑。选择结果后可以继续浏览相关内容。"));
+    header.append(node("p", "eyebrow", "DISCOVER MUSIC"), node("h2", "", "Search music"), node("p", "", "Search songs, artists, and albums. Select a result to explore related content."));
     root.append(header);
 
     const searchBar = node("form", "music-search-bar");
     const input = node("input", "music-search-input");
     input.type = "search";
     input.value = query;
-    input.placeholder = "输入歌曲、歌手或专辑名称";
+    input.placeholder = "Search for a song, artist, or album";
     input.autocomplete = "off";
-    input.setAttribute("aria-label", "搜索歌曲、歌手或专辑");
-    const submit = node("button", "music-search-submit", "搜索");
+    input.setAttribute("aria-label", "Search songs, artists, or albums");
+    const submit = node("button", "music-search-submit", "Search");
     submit.type = "submit";
     searchBar.append(input, submit);
     searchBar.addEventListener("submit", (event) => {
@@ -151,15 +158,21 @@ export function createMusicSearch(root, options = {}) {
     });
     input.addEventListener("input", () => {
       query = input.value;
+      requestToken += 1;
+      searchAbortController?.abort();
+      paginationAbortController?.abort();
+      searchAbortController = null;
+      paginationAbortController = null;
+      loading = false;
+      loadError = "";
       clearTimeout(debounceId);
       debounceId = setTimeout(() => {
         if (query.trim()) runSearch();
         else {
           const focus = captureSearchFocus();
-          requestToken += 1;
           results = { song: [], artist: [], album: [] };
-          loading = false;
-          loadError = "";
+          pageByType = { song: 1, artist: 1, album: 1 };
+          hasMoreByType = { song: false, artist: false, album: false };
           render();
           restoreSearchFocus(focus);
         }
@@ -180,11 +193,11 @@ export function createMusicSearch(root, options = {}) {
     const content = node("div", "music-search-results");
     content.setAttribute("aria-live", "polite");
     if (!query.trim()) {
-      content.append(node("div", "music-search-empty", "从上方搜索框开始，输入歌曲、歌手或专辑名称。"));
+      content.append(node("div", "music-search-empty", "Start with the search box above. Enter a song, artist, or album name."));
     } else if (loading && !Object.values(results).some((list) => list.length)) {
-      content.append(node("div", "music-search-status", "正在搜索…"));
+      content.append(node("div", "music-search-status", "Searching…"));
     } else if (loadError && !Object.values(results).some((list) => list.length)) {
-      content.append(node("div", "music-search-error", loadError), button("重试", "music-search-retry", "retry"));
+      content.append(node("div", "music-search-error", loadError), button("Retry", "music-search-retry", "retry"));
     } else {
       if (tab === "all") {
         const artists = results.artist.slice().sort((a, b) => {
@@ -193,18 +206,19 @@ export function createMusicSearch(root, options = {}) {
           return bExact - aExact;
         });
         const hasAny = artists.length || results.song.length || results.album.length;
-        if (!hasAny && !loading) content.append(node("div", "music-search-empty", "没有找到匹配的内容。试试其他关键词。"));
-        if (artists.length) content.append(renderSection("artist", artists.slice(0, 5), "相关歌手"));
-        if (results.song.length) content.append(renderSection("song", results.song.slice(0, 8), "相关歌曲"));
-        if (results.album.length) content.append(renderSection("album", results.album.slice(0, 5), "相关专辑"));
+        if (!hasAny && !loading) content.append(node("div", "music-search-empty", "No matching results. Try another keyword."));
+        if (artists.length) content.append(renderSection("artist", artists.slice(0, 5), "Related artists"));
+        if (results.song.length) content.append(renderSection("song", results.song.slice(0, 8), "Related songs"));
+        if (results.album.length) content.append(renderSection("album", results.album.slice(0, 5), "Related albums"));
+        if (loadError && hasAny) content.append(node("div", "music-search-error", "Some results could not be loaded. " + loadError));
         if (hasAny && (hasMoreByType.song || hasMoreByType.artist || hasMoreByType.album)) {
-          content.append(button(loading ? "正在加载…" : "加载更多结果", "music-search-more-all", "more-all"));
+          content.append(button(loading ? "Loading…" : "Load more results", "music-search-more-all", "more-all"));
         }
       } else {
         const list = results[tab];
-        content.append(renderSection(tab, list, typeName[tab] + "结果", loading ? "" : "没有找到匹配内容。"));
-        if (loading) content.append(node("div", "music-search-status", "正在加载…"));
-        if (loadError) content.append(node("div", "music-search-error", loadError), button("重试", "music-search-retry", "retry"));
+        content.append(renderSection(tab, list, typeName[tab] + " results", loading ? "" : "No matching results."));
+        if (loading) content.append(node("div", "music-search-status", "Loading…"));
+        if (loadError) content.append(node("div", "music-search-error", loadError), button("Retry", "music-search-retry", "retry"));
       }
     }
     root.append(content);
@@ -227,40 +241,40 @@ export function createMusicSearch(root, options = {}) {
     if (!currentDetail) { renderSearch(); return; }
     const detail = currentDetail;
     const top = node("section", "music-entity-header");
-    top.append(button("‹ 返回", "music-entity-back", "back"), node("p", "eyebrow", detail.type === "album" ? "ALBUM" : "ARTIST"));
+    top.append(button("‹ Back", "music-entity-back", "back"), node("p", "eyebrow", detail.type === "album" ? "ALBUM" : "ARTIST"));
     const heading = node("div", "music-entity-title-row");
     const art = node("span", "music-entity-art");
     appendArtwork(art, detail.type === "album" ? detail.item.coverUrl : detail.item.avatarUrl, detail.type === "album" ? "♫" : "♙");
     const title = node("div", "music-entity-title");
     title.append(node("h2", "", detail.item.name));
     const subtitle = detail.type === "album"
-      ? [detail.item.artist, detail.item.releaseDate, detail.item.trackCount ? detail.item.trackCount + " 首歌曲" : ""].filter(Boolean).join(" · ")
-      : [detail.item.disambiguation, detail.item.area, detail.item.songCount ? detail.item.songCount + " 首歌曲" : ""].filter(Boolean).join(" · ");
+      ? [detail.item.artist, detail.item.releaseDate, detail.item.trackCount ? countLabel(detail.item.trackCount, "song") : ""].filter(Boolean).join(" · ")
+      : [detail.item.disambiguation, detail.item.area, detail.item.songCount ? countLabel(detail.item.songCount, "song") : ""].filter(Boolean).join(" · ");
     title.append(node("p", "", subtitle));
     heading.append(art, title);
     top.append(heading);
     root.append(top);
 
-    if (detail.loading) root.append(node("div", "music-search-status", "正在加载详情…"));
+    if (detail.loading) root.append(node("div", "music-search-status", "Loading details…"));
     if (detail.error) root.append(node("div", "music-search-error", detail.error));
 
     if (detail.type === "album") {
       const section = node("section", "music-entity-section");
-      section.append(node("h3", "", "专辑曲目"));
+      section.append(node("h3", "", "Album tracks"));
       if (detail.tracks?.length) renderTrackRows(section, detail.tracks);
-      else if (!detail.loading && !detail.error) section.append(node("p", "music-search-empty-hint", "暂时没有可显示的曲目信息。"));
-      if (detail.hasMore) section.append(button(detail.loadingMore ? "正在加载…" : "加载更多歌曲", "music-entity-more", "album-more"));
+      else if (!detail.loading && !detail.error) section.append(node("p", "music-search-empty-hint", "No track information is available yet."));
+      if (detail.hasMore) section.append(button(detail.loadingMore ? "Loading…" : "Load more tracks", "music-entity-more", "album-more"));
       root.append(section);
     } else {
       const songSection = node("section", "music-entity-section");
-      songSection.append(node("h3", "", "热门歌曲"));
+      songSection.append(node("h3", "", "Popular tracks"));
       if (detail.songs?.length) renderTrackRows(songSection, detail.songs);
-      else if (!detail.loading && !detail.error) songSection.append(node("p", "music-search-empty-hint", "暂时没有可显示的歌曲。"));
-      if (detail.songsMore) songSection.append(button(detail.loadingMoreSongs ? "正在加载…" : "加载更多歌曲", "music-entity-more", "artist-songs-more"));
+      else if (!detail.loading && !detail.error) songSection.append(node("p", "music-search-empty-hint", "No tracks are available yet."));
+      if (detail.songsMore) songSection.append(button(detail.loadingMoreSongs ? "Loading…" : "Load more tracks", "music-entity-more", "artist-songs-more"));
       root.append(songSection);
 
       const albumSection = node("section", "music-entity-section");
-      albumSection.append(node("h3", "", "专辑"));
+      albumSection.append(node("h3", "", "Albums"));
       if (detail.albums?.length) {
         const grid = node("div", "music-entity-album-grid");
         detail.albums.forEach((album, index) => {
@@ -269,31 +283,46 @@ export function createMusicSearch(root, options = {}) {
           card.dataset.entityAlbumIndex = String(index);
           const artwork = node("span", "music-entity-album-art");
           appendArtwork(artwork, album.coverUrl, "♫");
-          card.append(artwork, node("strong", "", album.name), node("small", "", [album.releaseDate, album.trackCount ? album.trackCount + " 首歌曲" : ""].filter(Boolean).join(" · ")));
+          card.append(artwork, node("strong", "", album.name), node("small", "", [album.releaseDate, album.trackCount ? album.trackCount + " songs" : ""].filter(Boolean).join(" · ")));
           grid.append(card);
         });
         albumSection.append(grid);
-      } else if (!detail.loading && !detail.error) albumSection.append(node("p", "music-search-empty-hint", "暂时没有可显示的专辑。"));
-      if (detail.albumsMore) albumSection.append(button(detail.loadingMoreAlbums ? "正在加载…" : "加载更多专辑", "music-entity-more", "artist-albums-more"));
+      } else if (!detail.loading && !detail.error) albumSection.append(node("p", "music-search-empty-hint", "No albums are available yet."));
+      if (detail.albumsMore) albumSection.append(button(detail.loadingMoreAlbums ? "Loading…" : "Load more albums", "music-entity-more", "artist-albums-more"));
       root.append(albumSection);
     }
   }
 
   async function loadMoreSearch(type) {
     if (loading || !query.trim()) return;
+    const requestedQuery = query.trim();
+    const token = requestToken;
     const previousScrollTop = scrollContainer?.scrollTop ?? 0;
     const targets = type === "all" ? ["artist", "song", "album"].filter((key) => hasMoreByType[key]) : [type];
     if (!targets.length) return;
+
+    paginationAbortController?.abort();
+    const controller = new AbortController();
+    paginationAbortController = controller;
     loading = true;
     loadError = "";
     render();
+
     try {
-      const values = await Promise.all(targets.map(async (key) => {
-        const result = await searchCatalog(query.trim(), key, pageByType[key] + 1);
+      const values = await Promise.allSettled(targets.map(async (key) => {
+        const result = await searchCatalog(requestedQuery, key, pageByType[key] + 1, { signal: controller.signal });
         return [key, result];
       }));
-      values.forEach(([key, result]) => {
-        const merged = [...results[key], ...result.items];
+      if (token !== requestToken || requestedQuery !== query.trim() || disposed) return;
+
+      const failures = [];
+      values.forEach((value) => {
+        if (value.status === "rejected") {
+          failures.push(value.reason);
+          return;
+        }
+        const [key, result] = value.value;
+        const merged = [...results[key], ...(Array.isArray(result?.items) ? result.items : [])];
         const seen = new Set();
         results[key] = merged.filter((item) => {
           const id = item.id || item.identifiers?.[0]?.id || (item.title || item.name) + "|" + (item.artists || []).join(",");
@@ -301,15 +330,23 @@ export function createMusicSearch(root, options = {}) {
           seen.add(id);
           return true;
         });
-        pageByType[key] = result.page;
-        hasMoreByType[key] = result.hasMore;
+        pageByType[key] = Number(result?.page) || pageByType[key] + 1;
+        hasMoreByType[key] = Boolean(result?.hasMore);
       });
+      loadError = failures.length
+        ? (failures[0] instanceof Error ? failures[0].message : "Some results could not be loaded. Please try again.")
+        : "";
     } catch (error) {
-      loadError = error instanceof Error ? error.message : "加载更多内容失败。";
+      if (token === requestToken && !disposed) {
+        loadError = error instanceof Error ? error.message : "Could not load more results.";
+      }
     } finally {
-      loading = false;
-      render();
-      if (scrollContainer) scrollContainer.scrollTop = previousScrollTop;
+      if (token === requestToken && !disposed) {
+        loading = false;
+        if (paginationAbortController === controller) paginationAbortController = null;
+        render();
+        if (scrollContainer) scrollContainer.scrollTop = previousScrollTop;
+      }
     }
   }
 
@@ -318,6 +355,11 @@ export function createMusicSearch(root, options = {}) {
     const searchQuery = query.trim();
     const token = ++requestToken;
     clearTimeout(debounceId);
+    searchAbortController?.abort();
+    paginationAbortController?.abort();
+    searchAbortController = null;
+    paginationAbortController = null;
+
     if (!searchQuery) {
       results = { song: [], artist: [], album: [] };
       pageByType = { song: 1, artist: 1, album: 1 };
@@ -328,6 +370,9 @@ export function createMusicSearch(root, options = {}) {
       restoreSearchFocus(searchFocus);
       return;
     }
+
+    const controller = new AbortController();
+    searchAbortController = controller;
     loading = true;
     loadError = "";
     results = { song: [], artist: [], album: [] };
@@ -335,21 +380,36 @@ export function createMusicSearch(root, options = {}) {
     hasMoreByType = { song: false, artist: false, album: false };
     render();
     restoreSearchFocus(searchFocus);
+
     const types = tab === "all" ? ["artist", "song", "album"] : [tab];
     try {
-      const values = await Promise.all(types.map(async (type) => [type, await searchCatalog(searchQuery, type, 1)]));
+      const values = await Promise.allSettled(types.map(async (type) => [
+        type,
+        await searchCatalog(searchQuery, type, 1, { signal: controller.signal })
+      ]));
       if (token !== requestToken || disposed) return;
-      values.forEach(([type, result]) => {
-        results[type] = result.items;
-        pageByType[type] = result.page;
-        hasMoreByType[type] = result.hasMore;
+
+      const failures = [];
+      values.forEach((value) => {
+        if (value.status === "rejected") {
+          failures.push(value.reason);
+          return;
+        }
+        const [type, result] = value.value;
+        results[type] = Array.isArray(result?.items) ? result.items : [];
+        pageByType[type] = Number(result?.page) || 1;
+        hasMoreByType[type] = Boolean(result?.hasMore);
       });
+      loadError = failures.length
+        ? (failures[0] instanceof Error ? failures[0].message : "Some results could not be loaded. Please try again.")
+        : "";
     } catch (error) {
       if (token !== requestToken || disposed) return;
-      loadError = error instanceof Error ? error.message : "搜索失败，请稍后重试。";
+      loadError = error instanceof Error ? error.message : "Search failed. Please try again.";
     } finally {
       if (token === requestToken && !disposed) {
         loading = false;
+        if (searchAbortController === controller) searchAbortController = null;
         render();
         restoreSearchFocus(searchFocus);
       }
@@ -378,7 +438,7 @@ export function createMusicSearch(root, options = {}) {
     } catch (error) {
       if (disposed || currentDetail?.item.id !== item.id) return;
       currentDetail.loading = false;
-      currentDetail.error = error instanceof Error ? error.message : "无法加载专辑曲目。";
+      currentDetail.error = error instanceof Error ? error.message : "Could not load album tracks.";
       render();
     }
   }
@@ -415,13 +475,13 @@ export function createMusicSearch(root, options = {}) {
       const failed = jobs.some((job) => job.status === "rejected");
       currentDetail.loading = false;
       currentDetail.error = failed && !currentDetail.songs.length && !currentDetail.albums.length
-        ? "歌手详情暂时无法加载，请稍后重试。"
+        ? "Artist details are temporarily unavailable. Please try again."
         : "";
       render();
     } catch (error) {
       if (disposed || currentDetail?.item.id !== item.id) return;
       currentDetail.loading = false;
-      currentDetail.error = error instanceof Error ? error.message : "无法加载歌手详情。";
+      currentDetail.error = error instanceof Error ? error.message : "Could not load artist details.";
       render();
     }
   }
@@ -439,7 +499,7 @@ export function createMusicSearch(root, options = {}) {
         detail.page = result.page;
         detail.hasMore = result.hasMore;
       } catch (error) {
-        detail.error = error instanceof Error ? error.message : "加载专辑歌曲失败。";
+        detail.error = error instanceof Error ? error.message : "Could not load album tracks.";
       } finally {
         detail.loadingMore = false;
         render();
@@ -461,7 +521,7 @@ export function createMusicSearch(root, options = {}) {
       detail[pageKey] = result.page;
       detail[isSongs ? "songsMore" : "albumsMore"] = result.hasMore;
     } catch (error) {
-      detail.error = error instanceof Error ? error.message : "加载更多内容失败。";
+      detail.error = error instanceof Error ? error.message : "Could not load more results.";
     } finally {
       detail[loadingKey] = false;
       render();
@@ -544,6 +604,6 @@ export function createMusicSearch(root, options = {}) {
     back,
     get depth() { return depth(); },
     handleHistoryDepth,
-    destroy() { disposed = true; clearTimeout(debounceId); root.replaceChildren(); }
+    destroy() { disposed = true; requestToken += 1; searchAbortController?.abort(); paginationAbortController?.abort(); clearTimeout(debounceId); root.replaceChildren(); }
   });
 }

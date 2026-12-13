@@ -590,6 +590,7 @@ export function createLibraryWorkspace(root, options = {}) {
   render();
   return Object.freeze({
     openPlaylist,
+    refresh() { render(); },
     getCurrentPlaylist() { return currentRecord(); },
     destroy() { disposed = true; if (pressTimer) clearTimeout(pressTimer); root.replaceChildren(); }
   });

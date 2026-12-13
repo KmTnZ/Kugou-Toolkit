@@ -126,3 +126,36 @@ test("rejects provider variants that do not carry an authorization declaration",
   });
   await assert.rejects(manager.getOptions({ title: "Track" }), /authorized/);
 });
+
+
+test("resumes an interrupted transfer with an HTTP Range request", async () => {
+  const saved = [];
+  const requests = [];
+  const manager = createDownloadManager({
+    fetchImpl: async (url, init) => {
+      requests.push(init.headers);
+      if (requests.length === 1) {
+        return new Response(new Uint8Array([1, 2]), {
+          headers: { "content-type": "audio/flac", "content-length": "5" }
+        });
+      }
+      assert.equal(init.headers.Range, "bytes=2-");
+      return new Response(new Uint8Array([3, 4, 5]), {
+        status: 206,
+        headers: {
+          "content-type": "audio/flac",
+          "content-length": "3",
+          "content-range": "bytes 2-4/5"
+        }
+      });
+    },
+    saveFile: (blob, filename) => saved.push({ blob, filename })
+  });
+
+  const result = await manager.start({ title: "Track" }, option).promise;
+  assert.equal(result.status, "completed");
+  assert.equal(result.loadedBytes, 5);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].blob.size, 5);
+  assert.equal(requests.length, 2);
+});

@@ -72,3 +72,40 @@ export async function fetchMusicBrainzTags(track, options = {}) {
       classification: "community-tag"
     }));
 }
+
+
+export async function fetchMusicBrainzDetails(track, options = {}) {
+  if (!track || !track.title || !Array.isArray(track.artists) || !track.artists.length) {
+    throw new TypeError("A track title and artist are required for release lookup.");
+  }
+  const root = (options.apiRoot ?? API_ROOT).replace(/\\/$/, "");
+  const query = 'recording:"' + track.title.replace(/["\\\\]/g, " ") +
+    '" AND artist:"' + track.artists[0].replace(/["\\\\]/g, " ") + '"';
+  const searchUrl = root + "/recording/?" + new URLSearchParams({ query, fmt: "json", limit: "5" });
+  const search = await getJson(searchUrl, options.timeoutMs, options.fetchImpl);
+  const candidates = search.recordings ?? [];
+  const exact = candidates.find((item) =>
+    normalize(item.title) === normalize(track.title) &&
+    normalize(getArtistNames(item).join(" ")) === normalize(track.artists.join(" "))
+  ) ?? candidates[0];
+  if (!exact?.id) return { title: track.title, artists: track.artists, releases: [] };
+
+  const lookupUrl = root + "/recording/" + encodeURIComponent(exact.id) + "?" +
+    new URLSearchParams({ inc: "releases+isrcs", fmt: "json" });
+  const detail = await getJson(lookupUrl, options.timeoutMs, options.fetchImpl);
+  const releases = (detail.releases ?? []).map((release) => ({
+    title: release.title ?? "",
+    date: release.date ?? "",
+    country: release.country ?? "",
+    trackCount: Number.isFinite(release["track-count"]) ? release["track-count"] : null,
+    format: [...new Set((release.media ?? []).map((media) => media.format).filter(Boolean))].join(", ")
+  })).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  return {
+    recordingId: detail.id ?? exact.id,
+    title: detail.title ?? exact.title ?? track.title,
+    artists: getArtistNames(detail).length ? getArtistNames(detail) : track.artists,
+    firstReleaseDate: detail["first-release-date"] ?? exact["first-release-date"] ?? releases.find((item) => item.date)?.date ?? "",
+    isrcs: detail.isrcs ?? exact.isrcs ?? [],
+    releases: releases.slice(0, 8)
+  };
+}

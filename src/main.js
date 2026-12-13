@@ -4,7 +4,7 @@ import { createSettingsStore } from "./core/settings-store.js";
 import { parsePlaylistJson } from "./importers/playlist-json.js";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
-import { createVennCircleLayout } from "./analysis/venn-layout.js";
+import { createVennCircleLayout, createVennDiagramConfig } from "./analysis/venn-layout.js";
 import { analyzeMusicStyles } from "./analysis/music-style-analysis.js";
 import { exportPlaylist, exportAnalysis, createExportFilename } from "./exporters/playlist-export.js";
 import { createTrackDetailDialog } from "./ui/track-detail-dialog.js";
@@ -161,24 +161,7 @@ function analyzer() {
     '<div class="panel-actions"><span class="selection-hint">Playlist comparisons and collection diagrams are now in Analysis.</span><button class="button button-primary" data-page="analysis" ' + (items.length ? '' : 'disabled') + '>Open Analysis</button></div></section><div id="playlist-detail-slot"></div>';
 }
 function vennMarkup(result) {
-  const names = result.playlists.map((item) => item.name);
-  const ids = result.playlists.map((item) => item.id);
-  const visibleIds = ids.slice(0, 3);
-  const projected = result.vennGroups.map((group) => ({
-    playlistIds: group.playlistIds.filter((id) => visibleIds.includes(id)),
-    trackCount: group.trackCount
-  }));
-  const summaryMap = new Map();
-  projected.forEach((group) => {
-    const key = group.playlistIds.slice().sort().join("|");
-    if (!summaryMap.has(key)) summaryMap.set(key, { playlistIds: group.playlistIds, trackCount: 0 });
-    summaryMap.get(key).trackCount += group.trackCount;
-  });
-  const config = {
-    ids: visibleIds,
-    names: names.slice(0, visibleIds.length),
-    groups: [...summaryMap.values()].filter((group) => group.trackCount > 0)
-  };
+  const config = createVennDiagramConfig(result);
   return '<section class="venn-section"><div class="section-heading"><div><h4>Playlist overlap</h4><p>Drag to pan · Wheel or pinch to zoom · Select a region to inspect its tracks</p></div></div>' +
     '<div class="venn-canvas-shell" data-venn-config="' + esc(JSON.stringify(config)) + '">' +
       '<div class="venn-canvas-viewport">' +

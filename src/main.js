@@ -460,13 +460,6 @@ function initVennCanvas(analysis) {
       ctx.globalAlpha = 1;
     });
     ctx.drawImage(emptyRegionsOverlay.canvas, 0, 0, world.w, world.h);
-    emptyRegionsOverlay.labels.forEach((region) => {
-      ctx.font = "600 10px system-ui,sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(25,28,40,.82)";
-      ctx.fillText("0 tracks", region.point.x, region.point.y);
-    });
     if (selected && highlightCanvas) ctx.drawImage(highlightCanvas, 0, 0);
     circles.forEach((circle) => {
       ctx.beginPath();

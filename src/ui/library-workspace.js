@@ -619,7 +619,7 @@ export function createLibraryWorkspace(root, options = {}) {
     if (trash) {
       confirm("删除歌单", "这个歌单会移到回收站。", () => { library.remove(from); render(); });
     } else if (toCard && toCard.dataset.playlistId !== from) {
-      const ids = library.list().map((record) => record.id);
+      const ids = [...root.querySelectorAll(".library-playlist-card[data-playlist-id]")].map((item) => item.dataset.playlistId);
       const fromIndex = ids.indexOf(from);
       const toIndex = ids.indexOf(toCard.dataset.playlistId);
       if (fromIndex >= 0 && toIndex >= 0) {

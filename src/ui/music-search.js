@@ -60,7 +60,15 @@ export function createMusicSearch(root, options = {}) {
   const typeName = { song: "歌曲", artist: "歌手", album: "专辑" };
 
   function depth() { return detailsStack.length; }
-  function snapshot() { return { tab, query, results, pageByType, hasMoreByType, detail: currentDetail }; }
+  function snapshot() {
+    return {
+      tab, query,
+      results: { song: results.song.slice(), artist: results.artist.slice(), album: results.album.slice() },
+      pageByType: { ...pageByType },
+      hasMoreByType: { ...hasMoreByType },
+      detail: currentDetail ? structuredClone(currentDetail) : null
+    };
+  }
   function restoreSnapshot(value) {
     tab = value.tab;
     query = value.query;
@@ -186,6 +194,9 @@ export function createMusicSearch(root, options = {}) {
     const list = node("div", "music-entity-track-list");
     tracks.forEach((track, index) => {
       const row = makeResultRow("song", track, index);
+      delete row.dataset.resultType;
+      delete row.dataset.resultIndex;
+      row.dataset.entityTrackIndex = String(index);
       list.append(row);
     });
     container.append(list);
@@ -473,11 +484,11 @@ export function createMusicSearch(root, options = {}) {
       const item = currentDetail.albums[Number(albumCard.dataset.entityAlbumIndex)];
       if (item) openAlbum(item);
     }
-    const detailTrack = event.target.closest("[data-result-type='song']");
+    const detailTrack = event.target.closest("[data-entity-track-index]");
     if (detailTrack && currentDetail) {
       const track = currentDetail.type === "album"
-        ? currentDetail.tracks[Number(detailTrack.dataset.resultIndex)]
-        : currentDetail.songs[Number(detailTrack.dataset.resultIndex)];
+        ? currentDetail.tracks[Number(detailTrack.dataset.entityTrackIndex)]
+        : currentDetail.songs[Number(detailTrack.dataset.entityTrackIndex)];
       if (track) onTrackSelect(track, detailTrack);
     }
     if (action?.dataset.searchAction === "music-search-more-all") loadMoreSearch("all");

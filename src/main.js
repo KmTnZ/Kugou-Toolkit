@@ -313,26 +313,13 @@ function initVennCanvas(analysis) {
     layer.height = world.h / factor;
     const layerCtx = layer.getContext("2d");
     const image = layerCtx.createImageData(layer.width, layer.height);
-    const regions = new Map();
     for (let y = 0; y < layer.height; y++) {
       for (let x = 0; x < layer.width; x++) {
         const wx = (x + 0.5) * factor;
         const wy = (y + 0.5) * factor;
         const members = membershipAt(wx, wy);
         if (!members.length || !regionInfoAt(members).isEmpty) continue;
-        const key = regionKey(members);
-        const region = regions.get(key) || { members, area: 0, point: null, clearance: -1 };
-        region.area += factor * factor;
-        const clearance = Math.min(...circles.map((circle) =>
-          Math.abs(Math.hypot(wx - circle.x, wy - circle.y) - circle.r)
-        ));
-        if (clearance > region.clearance) {
-          region.clearance = clearance;
-          region.point = { x: wx, y: wy };
-        }
-        regions.set(key, region);
-        // Diagonal gray hatching distinguishes an empty geometric overlap
-        // without making it look like another populated playlist color.
+        // Diagonal gray hatching marks empty geometric intersections.
         if ((x + y) % 9 < 2) {
           const offset = (y * layer.width + x) * 4;
           image.data[offset] = 150;
@@ -343,13 +330,7 @@ function initVennCanvas(analysis) {
       }
     }
     layerCtx.putImageData(image, 0, 0);
-    return {
-      canvas: layer,
-      labels: [...regions.values()]
-        .filter((region) => region.area >= 1500 && region.point)
-        .sort((a, b) => b.area - a.area)
-        .slice(0, 8)
-    };
+    return { canvas: layer };
   };
   const emptyRegionsOverlay = buildEmptyRegionsOverlay();
 
@@ -375,15 +356,9 @@ function initVennCanvas(analysis) {
         }
       }
     }
-    if (best) return best;
+    // A region label exists only while its exact membership region is visible.
+    return best;
 
-    // If the selected region is outside the visible crop, keep its count inside the viewport.
-    const regionPoint = selected?.worldLabel || { x: 400, y: 300 };
-    const projected = { x: tx + regionPoint.x * scale, y: ty + regionPoint.y * scale };
-    return {
-      x: clamp(projected.x, margin + 16, Math.max(margin + 16, rect.width - margin - 16)),
-      y: clamp(projected.y, margin + 12, Math.max(margin + 12, rect.height - margin - 12))
-    };
   };
 
   const findWorldLabelPosition = (members) => {
@@ -417,6 +392,12 @@ function initVennCanvas(analysis) {
         { x: circle.x - circle.r - 30, y: circle.y }
       ];
       const width = ctx.measureText(circle.name).width + 14;
+      const centerX = tx + circle.x * scale;
+      const centerY = ty + circle.y * scale;
+      const radius = circle.r * scale;
+      // Do not keep a playlist label on-screen after its circle leaves the viewport.
+      if (centerX + radius < 0 || centerX - radius > rect.width ||
+          centerY + radius < 0 || centerY - radius > rect.height) return;
       let chosen = null;
       for (const point of candidates) {
         const x = tx + point.x * scale;
@@ -426,13 +407,7 @@ function initVennCanvas(analysis) {
         chosen = { x, y };
         break;
       }
-      if (!chosen) {
-        const projected = { x: tx + circle.x * scale, y: ty + (circle.y - circle.r) * scale - 20 };
-        chosen = {
-          x: clamp(projected.x, width / 2 + 8, Math.max(width / 2 + 8, rect.width - width / 2 - 8)),
-          y: clamp(projected.y, 18, Math.max(18, rect.height - 18))
-        };
-      }
+      if (!chosen) return;
       occupied.push({ x: chosen.x, y: chosen.y, w: width });
       ctx.lineWidth = 4;
       ctx.strokeStyle = getComputedStyle(shell).getPropertyValue("--surface") || "#191b28";
@@ -473,25 +448,30 @@ function initVennCanvas(analysis) {
     drawSetLabels(rect, dpr);
     if (selected) {
       const target = findVisibleLabelPosition(selected.members);
-      const now = performance.now();
-      const elapsed = animation ? Math.min(1, (now - animation.started) / 420) : 1;
-      const eased = 0.5 - 0.5 * Math.cos(Math.PI * elapsed);
-      const from = animation?.from || target;
-      const position = {
-        x: from.x + (target.x - from.x) * eased,
-        y: from.y + (target.y - from.y) * eased
-      };
-      lastLabelPosition = position;
-      ctx.font = "700 16px system-ui,sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = "rgba(18,20,32,.96)";
-      ctx.strokeText(String(selected.group.trackCount), position.x, position.y);
-      ctx.fillStyle = "#fff";
-      ctx.fillText(String(selected.group.trackCount), position.x, position.y);
-      if (elapsed < 1) animationFrame = requestAnimationFrame(draw);
-      else animation = null;
+      if (target) {
+        const now = performance.now();
+        const elapsed = animation ? Math.min(1, (now - animation.started) / 420) : 1;
+        const eased = 0.5 - 0.5 * Math.cos(Math.PI * elapsed);
+        const from = animation?.from || target;
+        const position = {
+          x: from.x + (target.x - from.x) * eased,
+          y: from.y + (target.y - from.y) * eased
+        };
+        lastLabelPosition = position;
+        ctx.font = "700 16px system-ui,sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "rgba(18,20,32,.96)";
+        ctx.strokeText(String(selected.group.trackCount), position.x, position.y);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(String(selected.group.trackCount), position.x, position.y);
+        if (elapsed < 1) animationFrame = requestAnimationFrame(draw);
+        else animation = null;
+      } else {
+        lastLabelPosition = null;
+        animation = null;
+      }
     }
     shell.querySelector(".venn-zoom-level").textContent = Math.round(scale / fitScale * 100) + "%";
   };

@@ -1,5 +1,5 @@
 const ALLOWED_FORMATS = new Set(["aac", "flac", "m4a", "mp3", "ogg", "opus", "wav"]);
-const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
+const DEFAULT_MAX_BYTES = 128 * 1024 * 1024;
 
 function requiredText(value, field) {
   if (typeof value !== "string" || !value.trim()) {
@@ -152,6 +152,7 @@ export function createDownloadManager({
           cache: "no-store",
           signal: controller.signal
         });
+        if (controller.signal.aborted) throw new DOMException("Download cancelled.", "AbortError");
         if (!response.ok) throw new Error("Audio source returned HTTP " + response.status + ".");
         if (!isAudioResponse(response)) throw new Error("The source did not return an audio file.");
 

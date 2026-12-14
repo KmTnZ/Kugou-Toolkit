@@ -603,3 +603,14 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   .music-player-track-copy strong{font-size:11px}
   .music-player-track-copy span{font-size:9px}
 }
+
+/* Small-screen queue access and local-library actions. */
+.local-library-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.local-library-actions .local-import-button{margin-left:2px}
+.player-queue-mobile{display:none}
+.page-content{padding-bottom:120px}
+@media(max-width:720px){
+  .local-library-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .local-library-actions .local-import-button{grid-column:1/-1;width:100%}
+  .player-queue-mobile{display:inline-flex;align-items:center;justify-content:center}
+}

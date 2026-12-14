@@ -283,7 +283,6 @@ async function createQrLogin(service) {
   let imageUrl = "";
   if (image) imageUrl = image.startsWith("data:") ? image : "data:image/png;base64," + image.replace(/^data:image\/[^;]+;base64,/i, "");
   else if (/^https?:\/\//i.test(qrText)) imageUrl = qrText;
-  else if (qrText) imageUrl = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent(qrText);
   if (!imageUrl) throw new Error("The API did not return a usable QR code image.");
   return { key, imageUrl };
 }

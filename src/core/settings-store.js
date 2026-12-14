@@ -2,7 +2,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: "system",
   compactMode: false,
   rememberLibrary: true,
-  networkMotionMode: "soft"
+  networkMotionMode: "soft",
+  kugouApiBaseUrl: ""
 });
 
 export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") {
@@ -19,7 +20,8 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
         theme: ["system", "light", "dark"].includes(saved.theme) ? saved.theme : "system",
         compactMode: saved.compactMode === true,
         rememberLibrary: saved.rememberLibrary !== false,
-        networkMotionMode: ["soft", "silk"].includes(saved.networkMotionMode) ? "soft" : ["plastic", "elastic"].includes(saved.networkMotionMode) ? "plastic" : "soft"
+        networkMotionMode: ["soft", "silk"].includes(saved.networkMotionMode) ? "soft" : ["plastic", "elastic"].includes(saved.networkMotionMode) ? "plastic" : "soft",
+        kugouApiBaseUrl: typeof saved.kugouApiBaseUrl === "string" ? saved.kugouApiBaseUrl.slice(0, 2048) : ""
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -33,6 +35,9 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
     const next = { ...get(), ...patch };
     if (!["system", "light", "dark"].includes(next.theme)) {
       throw new TypeError('Theme must be "system", "light", or "dark".');
+    }
+    if (typeof next.kugouApiBaseUrl !== "string" || next.kugouApiBaseUrl.length > 2048) {
+      throw new TypeError("Kugou API service URL must be a string no longer than 2048 characters.");
     }
     if (typeof next.compactMode !== "boolean" || typeof next.rememberLibrary !== "boolean" || !["soft", "plastic"].includes(next.networkMotionMode)) {
       throw new TypeError("Boolean settings must be true or false.");

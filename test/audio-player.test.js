@@ -40,6 +40,14 @@ test("audio filename parser handles title-only files", () => {
   });
 });
 
+
+test("audio filename parser handles Windows paths and strips the extension", () => {
+  assert.deepEqual(parseAudioFilename("C:\\Music\\Au5 - Cryptochrome.flac"), {
+    title: "Cryptochrome",
+    artists: ["Au5"]
+  });
+});
+
 test("player queues and plays a track with a supported source", async () => {
   const audio = new FakeAudio();
   const player = createAudioPlayer({ audio });

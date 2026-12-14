@@ -31,6 +31,8 @@ export function createTrackDetailDialog(options = {}) {
   const onOpenAlbum = options.onOpenAlbum ?? (() => {});
   const onOpenArtist = options.onOpenArtist ?? (() => {});
   const onAddToPlaylist = options.onAddToPlaylist ?? (() => {});
+  const onPlayTrack = options.onPlayTrack ?? null;
+  const onQueueTrack = options.onQueueTrack ?? null;
 
   const overlay = document.createElement("div");
   overlay.className = "track-dialog-overlay";
@@ -41,7 +43,7 @@ export function createTrackDetailDialog(options = {}) {
       <div class="track-dialog-scroll">
         <header class="track-dialog-header">
           <img class="track-cover" alt="" />
-          <div class="track-heading"><p class="eyebrow">TRACK DETAILS</p><h2 id="track-dialog-title"></h2><p class="track-artists"></p><p class="track-album"></p><div class="track-entity-actions"><button type="button" class="track-entity-action" data-add-track-to-playlist>Add to playlist</button></div></div>
+          <div class="track-heading"><p class="eyebrow">TRACK DETAILS</p><h2 id="track-dialog-title"></h2><p class="track-artists"></p><p class="track-album"></p><div class="track-entity-actions"><button type="button" class="track-entity-action" data-track-play-now>Play now</button><button type="button" class="track-entity-action" data-track-queue>Add to queue</button><button type="button" class="track-entity-action" data-add-track-to-playlist>Add to playlist</button></div></div>
         </header>
         <section class="track-id-lookup">
           <button type="button" class="text-action" data-load-track-details>[ Load song details by Kugou ID ]</button>
@@ -126,6 +128,8 @@ go build -o mgd-bridge .
   const artists = overlay.querySelector(".track-artists");
   const album = overlay.querySelector(".track-album");
   const addTrackToPlaylistButton = overlay.querySelector("[data-add-track-to-playlist]");
+  const playTrackButton = overlay.querySelector("[data-track-play-now]");
+  const queueTrackButton = overlay.querySelector("[data-track-queue]");
   const producers = overlay.querySelector(".producer-chips");
   const duration = overlay.querySelector(".track-duration");
   const trackDetailsButton = overlay.querySelector("[data-load-track-details]");
@@ -621,6 +625,8 @@ go build -o mgd-bridge .
       album.textContent = "Album unavailable";
     }
     addTrackToPlaylistButton.hidden = typeof options.onAddToPlaylist !== "function";
+    playTrackButton.hidden = typeof onPlayTrack !== "function";
+    queueTrackButton.hidden = typeof onQueueTrack !== "function";
     duration.textContent = durationLabel(activeTrack.durationMs);
     trackDetailsResult.replaceChildren();
     trackDetailsResult.hidden = true;
@@ -723,6 +729,12 @@ go build -o mgd-bridge .
     }
     if (event.target.closest("[data-add-track-to-playlist]") && activeTrack) {
       onAddToPlaylist(activeTrack);
+    }
+    if (event.target.closest("[data-track-play-now]") && activeTrack && onPlayTrack) {
+      void onPlayTrack(activeTrack);
+    }
+    if (event.target.closest("[data-track-queue]") && activeTrack && onQueueTrack) {
+      onQueueTrack(activeTrack);
     }
     if (event.target.closest("[data-load-track-details]")) requestTrackDetails();
     if (event.target.closest("[data-load-genres]")) requestMetadata("genres");

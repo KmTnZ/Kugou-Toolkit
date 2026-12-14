@@ -1,6 +1,9 @@
 import { APPLICATION_NAVIGATION } from "./core/navigation.js";
 import { createLibraryStore } from "./core/library-store.js";
 import { createSettingsStore } from "./core/settings-store.js";
+import { createLocalAudioLibrary } from "./core/local-audio-library.js";
+import { createAudioPlayer } from "./core/audio-player.js";
+import { createMusicPlayerUI } from "./ui/music-player.js";
 import { parsePlaylistJson } from "./importers/playlist-json.js";
 import { fetchKugouPlaylist, fetchKugouTrackDetails } from "./providers/kugou-playlist-client.js";
 import { analyzePlaylists } from "./analysis/playlist-analysis.js";
@@ -69,6 +72,21 @@ function restoreHistory(event) {
 window.addEventListener("popstate", restoreHistory);
 history.replaceState({ ...(history.state || {}), [HISTORY_MARKER]: { page: state.page, layer: "page" } }, "", location.href);
 const app = document.querySelector("#app");
+const localAudioLibrary = createLocalAudioLibrary();
+const audioElement = new Audio();
+const musicPlayer = createAudioPlayer({
+  audio: audioElement,
+  resolveSource: async (track) => {
+    if (track?.localId) {
+      const blob = await localAudioLibrary.getBlob(track.localId);
+      if (!blob) throw new Error("This local audio file is no longer available.");
+      return URL.createObjectURL(blob);
+    }
+    return track?.audioUrl || track?.playUrl || track?.play_url || "";
+  }
+});
+let musicPlayerUI = null;
+let localAudioRecords = [];
 const trackDownloadService = createMgdLocalBridge();
 const dialog = createTrackDetailDialog({
   downloadService: trackDownloadService,
@@ -251,16 +269,79 @@ function empty(title, description) {
 function playlistCard(item, index) {
   return '<article class="playlist-card"><span class="playlist-art art-' + (index % 4) + '">♫</span><div class="playlist-card-info"><strong>' + esc(item.name) + '</strong><span>' + playlistCountLabel(item) + ' · ' + esc(item.provider || "Imported") + '</span></div><span class="playlist-card-arrow">›</span></article>';
 }
+function formatAudioBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return value + " B";
+  if (value < 1024 * 1024) return (value / 1024).toFixed(1) + " KB";
+  if (value < 1024 * 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + " MB";
+  return (value / 1024 / 1024 / 1024).toFixed(2) + " GB";
+}
+function localAudioRow(record, index) {
+  const artistLabel = (record.artists || []).join(", ") || "Unknown artist";
+  const duration = Number(record.durationMs) > 0
+    ? Math.floor(record.durationMs / 60000) + ":" + String(Math.floor(record.durationMs / 1000) % 60).padStart(2, "0")
+    : formatAudioBytes(record.sizeBytes);
+  return '<article class="local-audio-row">' +
+    '<button class="local-audio-main" type="button" data-local-play="' + esc(record.id) + '">' +
+      '<span class="local-audio-index">' + String(index + 1).padStart(2, "0") + '</span>' +
+      '<span class="local-audio-copy"><strong>' + esc(record.title || record.fileName) + '</strong><small>' + esc(artistLabel) + ' · ' + esc(record.fileName) + '</small></span>' +
+      '<span class="local-audio-duration">' + esc(duration) + '</span>' +
+    '</button><button class="mini-button" type="button" data-local-queue="' + esc(record.id) + '" aria-label="Add to queue">＋</button>' +
+    '<button class="icon-button" type="button" data-local-remove="' + esc(record.id) + '" aria-label="Remove local audio">×</button>' +
+  '</article>';
+}
+async function refreshLocalAudioList() {
+  const slot = document.querySelector("#local-audio-list");
+  const count = document.querySelector("#local-audio-count");
+  if (!slot) return;
+  slot.innerHTML = '<p class="local-audio-empty">Loading your local music…</p>';
+  try {
+    localAudioRecords = await localAudioLibrary.list();
+    if (count) count.textContent = String(localAudioRecords.length);
+    slot.innerHTML = localAudioRecords.length
+      ? localAudioRecords.map(localAudioRow).join("")
+      : '<div class="local-audio-empty"><strong>Your local music shelf is empty.</strong><span>Import audio files from this device to build a private library.</span></div>';
+  } catch (error) {
+    localAudioRecords = [];
+    if (count) count.textContent = "—";
+    slot.innerHTML = '<div class="local-audio-empty"><strong>Local music storage is unavailable.</strong><span>' + esc(error.message) + '</span></div>';
+  }
+}
+async function playLocalTrack(id) {
+  const record = localAudioRecords.find((item) => item.id === id);
+  if (!record) return;
+  const played = await musicPlayer.playTrack({ ...record, id: record.id, localId: record.id, source: "local" });
+  if (!played) notify(musicPlayer.getState().error || "This file could not be played.", "error");
+}
+function queueLocalTrack(id) {
+  const record = localAudioRecords.find((item) => item.id === id);
+  if (!record) return;
+  musicPlayer.addToQueue({ ...record, id: record.id, localId: record.id, source: "local" });
+  notify("Added to the playback queue.", "success");
+}
+async function importLocalAudio(files) {
+  const selected = [...(files || [])];
+  if (!selected.length) return;
+  try {
+    const added = await localAudioLibrary.addFiles(selected);
+    await refreshLocalAudioList();
+    notify(added.length ? "Added " + added.length + " audio file(s) to your local library." : "No supported audio files were found.", added.length ? "success" : "info");
+  } catch (error) {
+    notify(error.message || "Could not import local audio.", "error");
+  }
+}
 function overview() {
   const items = playlists();
   const tracks = items.reduce((sum, item) => sum + item.trackCount, 0);
-  return '<section class="welcome-block"><div><p class="eyebrow">MUSIC TOOLS</p><h2>Useful tools for your playlists.</h2><p>Connect a Kugou playlist or import a file, compare collections, and explore the sounds behind your music.</p></div><button class="button button-primary" data-page="playlist-analyzer">Open Analyzer ↗</button></section>' +
-    '<section class="stat-grid"><article class="stat-card"><span class="stat-label">Playlists available</span><strong>' + items.length + '</strong><span class="stat-foot">Imported and saved</span></article><article class="stat-card"><span class="stat-label">Track entries</span><strong>' + tracks + '</strong><span class="stat-foot">Order and duplicates preserved</span></article><article class="stat-card"><span class="stat-label">Saved locally</span><strong>' + library.list().length + '</strong><span class="stat-foot">Stored in this browser</span></article></section>' +
-    '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">TOOLS</p><h2>Explore your collection</h2></div></div><div class="tool-grid">' +
-    tool("↓","purple","Music Import","Import playlists from Kugou links or JSON files.","playlist-analyzer") +
-    tool("◉","orange","Analysis","Explore playlist relationships, styles, and creator connections.","analysis") +
-'</div></section><section class="section-block"><div class="section-heading"><div><p class="eyebrow">RECENT</p><h2>Recently added playlists</h2></div><button class="text-link" data-page="library">View library →</button></div>' +
-    (items.length ? '<div class="playlist-card-list">' + items.slice(-4).reverse().map(playlistCard).join("") + '</div>' : empty("No playlists yet","Connect a Kugou playlist or import a JSON file to begin.")) + '</section>';
+  return '<section class="music-home-hero"><div class="music-home-copy"><p class="eyebrow">YOUR MUSIC SPACE</p><h2>All your music.<br><span>One listening space.</span></h2><p>Search the catalog, keep your playlists organized, and bring your own audio files into a private local library.</p><div class="music-home-actions"><button class="button button-primary" data-page="search">⌕ Search music</button><button class="button button-quiet" data-page="playlist-analyzer">Import playlists</button></div></div><div class="music-home-orbit" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit-disc">♫</span><span class="orbit-spark spark-one">✦</span><span class="orbit-spark spark-two">♪</span></div></section>' +
+    '<section class="music-home-stats"><article><span>Local tracks</span><strong id="local-audio-count">' + localAudioRecords.length + '</strong><small>Stored on this device</small></article><article><span>Saved playlists</span><strong>' + library.list().length + '</strong><small>Your browser library</small></article><article><span>Imported tracks</span><strong>' + tracks + '</strong><small>Across ' + items.length + ' playlist(s)</small></article></section>' +
+    '<section class="panel local-music-panel"><div class="panel-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h3>Local music</h3><p>Audio files are stored in this browser only. They are not uploaded to a server.</p></div><label class="button button-primary local-import-button">＋ Add audio files<input id="local-audio-files" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus,.aiff,.ape,.wma" multiple hidden></label></div><div id="local-audio-list" class="local-audio-list"><p class="local-audio-empty">Loading your local music…</p></div></section>' +
+    '<section class="section-block client-tools-block"><div class="section-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>Explore more</h2></div></div><div class="tool-grid">' +
+      tool("⌕","purple","Music Search","Find songs, artists, and albums in the online catalog.","search") +
+      tool("▤","blue","Your Library","Organize saved playlists and inspect their tracks.","library") +
+      tool("↓","green","Playlist Import","Bring in supported playlists and JSON files.","playlist-analyzer") +
+      tool("◉","orange","Collection Analysis","Explore playlist overlap, styles, and creator connections.","analysis") +
+    '</div></section>';
 }
 function tool(icon, color, name, description, page) {
   return '<button class="tool-card" data-page="' + page + '"><span class="tool-icon ' + color + '">' + icon + '</span><strong>' + name + '</strong><span>' + description + '</span><b>Open tool ↗</b></button>';
@@ -872,6 +953,8 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 function render() {
+  musicPlayerUI?.destroy();
+  musicPlayerUI = null;
   libraryWorkspace?.destroy();
   libraryWorkspace = null;
   catalogWorkspace?.destroy();
@@ -879,11 +962,13 @@ function render() {
   const page = state.page;
   document.documentElement.dataset.theme = settings.get().theme;
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
-  const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Overview";
+  const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Discover";
   const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, search: searchPage, library: libraryPage, settings: settingsPage })[page]();
-  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Toolkit</span></a><p class="nav-caption">TOOLS</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Runs in your browser</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">MUSIC TOOLS</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
+  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Music</span></a><p class="nav-caption">LISTEN</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Private local library</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">KUGOU MUSIC CLIENT</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div id="music-player-dock"></div><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
+  musicPlayerUI = createMusicPlayerUI(document.querySelector("#music-player-dock"), musicPlayer);
+  if (page === "overview") void refreshLocalAudioList();
   if (page === "library") {
     libraryWorkspace = createLibraryWorkspace(document.querySelector("#library-workspace"), {
       library,
@@ -1149,6 +1234,18 @@ function bindEvents() {
     notify(event.target.checked ? "Library persistence enabled." : "Library will only remain available for this session.");
   });
   document.querySelector("#reset-data")?.addEventListener("click",()=>{if(confirm("Reset all local playlists and preferences?")){library.clear();settings.reset();state.imported=[];state.selectedIds=[];state.analysisSelectedIds=[];state.analysisPlaylists=[];state.currentAnalysis=null;render();}});
+  document.querySelector("#local-audio-files")?.addEventListener("change", async (event) => {
+    await importLocalAudio(event.target.files);
+    event.target.value = "";
+  });
+  document.querySelectorAll("[data-local-play]").forEach((button) => button.addEventListener("click", () => void playLocalTrack(button.dataset.localPlay)));
+  document.querySelectorAll("[data-local-queue]").forEach((button) => button.addEventListener("click", () => queueLocalTrack(button.dataset.localQueue)));
+  document.querySelectorAll("[data-local-remove]").forEach((button) => button.addEventListener("click", async () => {
+    const id = button.dataset.localRemove;
+    await localAudioLibrary.remove(id);
+    await refreshLocalAudioList();
+    notify("Audio file removed from your local library.");
+  }));
 
 }
 render();

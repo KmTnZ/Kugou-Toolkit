@@ -6,7 +6,7 @@ const AUDIO_EXTENSIONS = new Set(["mp3", "m4a", "aac", "flac", "wav", "ogg", "op
 
 export function parseAudioFilename(filename) {
   const original = String(filename ?? "").split(/[\\/]/).pop() || "Untitled audio";
-  const clean = original.replace(/\\.[^.]+$/, "").replace(/[._]+/g, " ").trim() || "Untitled audio";
+  const clean = original.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").trim() || "Untitled audio";
   const separator = clean.indexOf(" - ");
   if (separator > 0 && separator < clean.length - 3) {
     const artists = clean.slice(0, separator).split(/[,，、;&]+/).map((name) => name.trim()).filter(Boolean);

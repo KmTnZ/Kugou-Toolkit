@@ -1,5 +1,6 @@
 const API_ROOT = "https://mobilecdn.kugou.com/api/v3";
-const SEARCH_ROOT = "https://msearch.kugou.com/api/v3";
+const SEARCH_ROOT = "https://msearchretry.kugou.com/api/v3";
+const SEARCH_FALLBACK_ROOT = "https://msearch.kugou.com/api/v3";
 const MUSICBRAINZ_ROOT = "https://musicbrainz.org/ws/2";
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -45,34 +46,44 @@ function ensureStatus(payload) {
 
 async function requestJson(url, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 12000);
   const externalSignal = options.signal;
-  const abort = () => controller.abort();
-  if (externalSignal) {
-    if (externalSignal.aborted) controller.abort();
-    else externalSignal.addEventListener("abort", abort, { once: true });
-  }
-  try {
-    const response = await fetchImpl(url, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error("Music catalog returned HTTP " + response.status + ".");
-    const payload = await response.json();
-    ensureStatus(payload);
-    return payload;
-  } catch (error) {
-    if (controller.signal.aborted) throw new Error("Music search timed out or was cancelled. Please try again.");
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-    externalSignal?.removeEventListener("abort", abort);
-  }
-}
+  const urls = [url, ...(options.fallbackUrls ?? [])].filter((value, index, list) => value && list.indexOf(value) === index);
+  let lastError = null;
+  let sawTimeout = false;
 
+  for (const candidateUrl of urls) {
+    if (externalSignal?.aborted) throw new Error("Music search was cancelled. Please try again.");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 7000);
+    const abort = () => controller.abort();
+    if (externalSignal) externalSignal.addEventListener("abort", abort, { once: true });
+    try {
+      const response = await fetchImpl(candidateUrl, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("Music catalog returned HTTP " + response.status + ".");
+      const payload = await response.json();
+      ensureStatus(payload);
+      return payload;
+    } catch (error) {
+      if (externalSignal?.aborted) throw new Error("Music search was cancelled. Please try again.");
+      if (controller.signal.aborted) sawTimeout = true;
+      lastError = error;
+    } finally {
+      clearTimeout(timeout);
+      externalSignal?.removeEventListener("abort", abort);
+    }
+  }
+
+  if (sawTimeout) {
+    const detail = lastError?.message ? " Last error: " + lastError.message : "";
+    throw new Error("Kugou search endpoints did not respond in time." + detail);
+  }
+  throw lastError ?? new Error("Music catalog request failed.");
+}
 function normalizeSong(item) {
   const title = text(first(item, ["SongName", "songname", "song_name", "filename", "FileName", "name"]));
   if (!title) return null;
@@ -152,16 +163,21 @@ function makeSearchUrl(root, path, query, page, pageSize) {
 }
 
 async function searchKugou(query, type, page, pageSize, options) {
-  const root = type === "song" ? API_ROOT : SEARCH_ROOT;
+  const roots = type === "song"
+    ? ["https://msearchretry.kugou.com/api/v3", API_ROOT]
+    : [SEARCH_ROOT, SEARCH_FALLBACK_ROOT];
   const path = type === "song" ? "/search/song" : type === "album" ? "/search/album" : "/search/author";
-  const payload = await requestJson(makeSearchUrl(root, path, query, page, pageSize), options);
+  const urls = roots.map((root) => makeSearchUrl(root, path, query, page, pageSize));
+  const payload = await requestJson(urls[0], {
+    ...options,
+    fallbackUrls: [...urls.slice(1), ...(options.fallbackUrls ?? [])]
+  });
   const rows = rowsFrom(payload);
   const items = rows.map(type === "song" ? normalizeSong : type === "album" ? normalizeAlbum : normalizeArtist).filter(Boolean);
   const reportedTotal = totalFrom(payload);
   const total = reportedTotal ?? ((page - 1) * pageSize + rows.length);
   return { items, page, pageSize, total, hasMore: reportedTotal === null ? rows.length >= pageSize : page * pageSize < reportedTotal };
 }
-
 async function searchMusicBrainzArtists(query, page, pageSize, options = {}) {
   const url = new URL(MUSICBRAINZ_ROOT + "/artist/");
   url.searchParams.set("query", 'artist:"' + query.replace(/["\\]/g, " ") + '"');
@@ -189,18 +205,19 @@ export async function searchKugouCatalog(query, type = "song", page = 1, options
   const pageNumber = Math.max(1, Math.floor(Number(page) || 1));
   const pageSize = Math.min(50, Math.max(1, Math.floor(Number(options.pageSize) || DEFAULT_PAGE_SIZE)));
   if (type === "artist") {
-    try {
-      const result = await searchKugou(keyword, type, pageNumber, pageSize, options);
-      if (result.items.length || pageNumber > 1) return result;
-    } catch (error) {
-      if (options.signal?.aborted) throw error;
+    // Try Kugou's native artist route and song-derived artist metadata concurrently.
+    // This avoids serially waiting through multiple 12-second timeouts for every "All" search.
+    const [artistResult, songResult] = await Promise.allSettled([
+      searchKugou(keyword, "artist", pageNumber, pageSize, options),
+      searchKugou(keyword, "song", pageNumber, pageSize, options)
+    ]);
+    if (artistResult.status === "fulfilled" && (artistResult.value.items.length || pageNumber > 1)) {
+      return artistResult.value;
     }
-    try {
-      // Search-song responses also carry their credited artist IDs. This provides
-      // a useful native catalog fallback without depending on the author-search route.
-      const songs = await searchKugou(keyword, "song", pageNumber, pageSize, options);
+
+    if (songResult.status === "fulfilled" && songResult.value.items.length) {
       const artists = new Map();
-      for (const song of songs.items) {
+      for (const song of songResult.value.items) {
         const id = song.identifiers.find((identifier) => identifier.provider === "kugou-artist-id")?.id;
         for (const name of song.artists) {
           const key = id || name.toLocaleLowerCase();
@@ -219,13 +236,13 @@ export async function searchKugouCatalog(query, type = "song", page = 1, options
         const items = [...artists.values()].slice(0, pageSize);
         return {
           items, page: pageNumber, pageSize,
-          total: songs.total,
-          hasMore: songs.hasMore
+          total: songResult.value.total,
+          hasMore: songResult.value.hasMore
         };
       }
-    } catch (error) {
-      if (options.signal?.aborted) throw error;
     }
+
+    if (options.signal?.aborted) throw new Error("Music search was cancelled. Please try again.");
     return searchMusicBrainzArtists(keyword, pageNumber, pageSize, options);
   }
   return searchKugou(keyword, type, pageNumber, pageSize, options);

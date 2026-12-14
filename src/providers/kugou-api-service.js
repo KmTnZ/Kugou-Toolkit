@@ -305,7 +305,7 @@ async function pollQrLogin(service, key) {
   const token = findValue(data, ["token", "clienttoken", "client_token"]);
   const userid = findValue(data, ["userid", "user_id", "kugou_id", "kugouid"]);
   if (token && userid) {
-    const auth = { token, userid, savedAt: Date.now() };
+    const auth = { token, userid, serviceUrl: service.baseUrl, savedAt: Date.now() };
     globalThis.sessionStorage?.setItem(API_AUTH_STORAGE_KEY, JSON.stringify(auth));
     return { state: "success", auth };
   }
@@ -336,7 +336,8 @@ function mountApiLoginPanel() {
   };
   const refresh = () => {
     const auth = getApiAuth();
-    const matchesService = Boolean(auth && auth.serviceUrl === (document.querySelector("#setting-kugou-api-url")?.value?.trim() || ""));
+    let matchesService = false;
+    try { matchesService = Boolean(auth && auth.serviceUrl === validServiceUrl(document.querySelector("#setting-kugou-api-url")?.value || "")); } catch {}
     stateLabel.textContent = matchesService ? "Signed in · " + auth.userid : auth ? "Signed in to another API" : "Not signed in";
     stateLabel.dataset.signedIn = matchesService ? "true" : "false";
     logoutButton.hidden = !auth;

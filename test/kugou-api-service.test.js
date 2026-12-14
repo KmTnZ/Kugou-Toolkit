@@ -60,3 +60,19 @@ test("requests include credentials for a user's configured self-hosted service",
   await api.search("test");
   assert.equal(requestInit.credentials, "include");
 });
+
+test("artist catalogue searches use the upstream author type", async () => {
+  const api = createKugouApiService({
+    baseUrl: "https://music-api.example.test",
+    fetchImpl: async (url) => {
+      assert.match(url, /type=author/);
+      return response({
+        status: 200,
+        body: { data: { info: [{ SingerId: 42, SingerName: "Au5", song_count: 12 }] } }
+      });
+    }
+  });
+  const result = await api.search("Au5", "artist");
+  assert.equal(result.items[0].name, "Au5");
+  assert.equal(result.items[0].id, "42");
+});

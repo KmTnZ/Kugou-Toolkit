@@ -319,6 +319,16 @@ function queueLocalTrack(id) {
   musicPlayer.addToQueue({ ...record, id: record.id, localId: record.id, source: "local" });
   notify("Added to the playback queue.", "success");
 }
+function localAudioTrack(record) {
+  return { ...record, id: record.id, localId: record.id, source: "local" };
+}
+function queueAllLocalAudio(playNow = false) {
+  if (!localAudioRecords.length) return;
+  if (playNow) musicPlayer.clearQueue();
+  localAudioRecords.slice().reverse().forEach((record) => musicPlayer.addToQueue(localAudioTrack(record)));
+  if (playNow) void musicPlayer.playAt(0);
+  notify(playNow ? "Playing your local music library." : "Local tracks added to the playback queue.", "success");
+}
 async function importLocalAudio(files) {
   const selected = [...(files || [])];
   if (!selected.length) return;
@@ -335,7 +345,7 @@ function overview() {
   const tracks = items.reduce((sum, item) => sum + item.trackCount, 0);
   return '<section class="music-home-hero"><div class="music-home-copy"><p class="eyebrow">YOUR MUSIC SPACE</p><h2>All your music.<br><span>One listening space.</span></h2><p>Search the catalog, keep your playlists organized, and bring your own audio files into a private local library.</p><div class="music-home-actions"><button class="button button-primary" data-page="search">⌕ Search music</button><button class="button button-quiet" data-page="playlist-analyzer">Import playlists</button></div></div><div class="music-home-orbit" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit-disc">♫</span><span class="orbit-spark spark-one">✦</span><span class="orbit-spark spark-two">♪</span></div></section>' +
     '<section class="music-home-stats"><article><span>Local tracks</span><strong id="local-audio-count">' + localAudioRecords.length + '</strong><small>Stored on this device</small></article><article><span>Saved playlists</span><strong>' + library.list().length + '</strong><small>Your browser library</small></article><article><span>Imported tracks</span><strong>' + tracks + '</strong><small>Across ' + items.length + ' playlist(s)</small></article></section>' +
-    '<section class="panel local-music-panel"><div class="panel-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h3>Local music</h3><p>Audio files are stored in this browser only. They are not uploaded to a server.</p></div><label class="button button-primary local-import-button">＋ Add audio files<input id="local-audio-files" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus,.aiff,.ape,.wma" multiple hidden></label></div><div id="local-audio-list" class="local-audio-list"><p class="local-audio-empty">Loading your local music…</p></div></section>' +
+    '<section class="panel local-music-panel"><div class="panel-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h3>Local music</h3><p>Audio files are stored in this browser only. They are not uploaded to a server.</p></div><div class="local-library-actions"><button class="button button-quiet" type="button" id="local-audio-queue-all" ' + (localAudioRecords.length ? "" : "disabled") + '>Add all to queue</button><button class="button button-primary" type="button" id="local-audio-play-all" ' + (localAudioRecords.length ? "" : "disabled") + '>Play all</button><label class="button button-quiet local-import-button">＋ Add audio files<input id="local-audio-files" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus,.aiff,.ape,.wma" multiple hidden></label></div></div><div id="local-audio-list" class="local-audio-list"><p class="local-audio-empty">Loading your local music…</p></div></section>' +
     '<section class="section-block client-tools-block"><div class="section-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>Explore more</h2></div></div><div class="tool-grid">' +
       tool("⌕","purple","Music Search","Find songs, artists, and albums in the online catalog.","search") +
       tool("▤","blue","Your Library","Organize saved playlists and inspect their tracks.","library") +
@@ -1234,6 +1244,8 @@ function bindEvents() {
     notify(event.target.checked ? "Library persistence enabled." : "Library will only remain available for this session.");
   });
   document.querySelector("#reset-data")?.addEventListener("click",()=>{if(confirm("Reset all local playlists and preferences?")){library.clear();settings.reset();state.imported=[];state.selectedIds=[];state.analysisSelectedIds=[];state.analysisPlaylists=[];state.currentAnalysis=null;render();}});
+  document.querySelector("#local-audio-queue-all")?.addEventListener("click", () => queueAllLocalAudio(false));
+  document.querySelector("#local-audio-play-all")?.addEventListener("click", () => queueAllLocalAudio(true));
   document.querySelector("#local-audio-files")?.addEventListener("change", async (event) => {
     await importLocalAudio(event.target.files);
     event.target.value = "";

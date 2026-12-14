@@ -27,6 +27,8 @@ test("settings store validates and persists supported preferences", () => {
   const store = createSettingsStore(memoryStorage());
   assert.equal(store.get().theme, "system");
   assert.equal(store.get().networkMotionMode, "soft");
+  assert.equal(store.get().kugouApiBaseUrl, "");
+  assert.equal(store.update({ kugouApiBaseUrl: "https://music-api.example.test" }).kugouApiBaseUrl, "https://music-api.example.test");
   assert.equal(store.update({ theme: "dark" }).theme, "dark");
   assert.throws(() => store.update({ theme: "neon" }), /Theme/);
   assert.equal(store.reset().theme, "system");
@@ -63,4 +65,10 @@ test("legacy network motion preferences migrate to Soft and Plastic", () => {
     const store = createSettingsStore({ getItem: () => raw, setItem() {} });
     assert.equal(store.get().networkMotionMode, expected);
   }
+});
+
+test("settings store validates the optional API service URL field", () => {
+  const store = createSettingsStore(memoryStorage());
+  assert.throws(() => store.update({ kugouApiBaseUrl: 42 }), /must be a string/i);
+  assert.throws(() => store.update({ kugouApiBaseUrl: "x".repeat(2049) }), /2048 characters/i);
 });

@@ -225,9 +225,12 @@ export function createAudioPlayer(options = {}) {
     const wasCurrent = index === state.index;
     state.queue.splice(index, 1);
     if (!state.queue.length) {
+      loadToken += 1;
       audio.pause();
       audio.removeAttribute?.("src");
       audio.load?.();
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = "";
       state.index = -1;
       state.isPlaying = false;
       state.currentTime = 0;
@@ -235,6 +238,12 @@ export function createAudioPlayer(options = {}) {
     } else if (index < state.index) {
       state.index -= 1;
     } else if (wasCurrent) {
+      loadToken += 1;
+      audio.pause();
+      audio.removeAttribute?.("src");
+      audio.load?.();
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = "";
       state.index = Math.min(index, state.queue.length - 1);
       void playCurrent();
     }

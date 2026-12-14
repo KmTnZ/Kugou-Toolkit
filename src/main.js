@@ -1257,6 +1257,68 @@ function bindEvents() {
     const record=library.list().find((item)=>item.id===button.dataset.libraryView);
     if(record)showTracks(record.playlist,document.querySelector("#library-track-slot"));
   }));
+  const apiUrlInput = document.querySelector("#setting-kugou-api-url");
+  const saveApiButton = document.querySelector("#setting-save-api");
+  const checkApiButton = document.querySelector("#setting-check-api");
+  const apiStatus = document.querySelector("#setting-api-status");
+  const setApiStatus = (message, state = "info") => {
+    if (!apiStatus) return;
+    apiStatus.textContent = message;
+    apiStatus.dataset.state = state;
+  };
+  saveApiButton?.addEventListener("click", () => {
+    const baseUrl = apiUrlInput?.value.trim() || "";
+    try {
+      if (baseUrl) createKugouApiService({ baseUrl });
+      settings.update({ kugouApiBaseUrl: baseUrl });
+      setApiStatus(baseUrl
+        ? "Service address saved. Select Test connection to verify that the API is reachable."
+        : "Service address cleared. Direct catalogue search remains available.", "success");
+      notify(baseUrl ? "Kugou API service address saved." : "Kugou API service address cleared.", "success");
+    } catch (error) {
+      setApiStatus(error.message || "The API service URL is invalid.", "error");
+    }
+  });
+  checkApiButton?.addEventListener("click", async () => {
+    const baseUrl = apiUrlInput?.value.trim() || "";
+    if (!baseUrl) {
+      setApiStatus("Enter your API service URL first.", "error");
+      apiUrlInput?.focus();
+      return;
+    }
+    let service;
+    try {
+      service = createKugouApiService({ baseUrl });
+      settings.update({ kugouApiBaseUrl: baseUrl });
+    } catch (error) {
+      setApiStatus(error.message || "The API service URL is invalid.", "error");
+      return;
+    }
+    if (checkApiButton) {
+      checkApiButton.disabled = true;
+      checkApiButton.textContent = "Testing…";
+    }
+    if (saveApiButton) saveApiButton.disabled = true;
+    setApiStatus("Connecting to " + service.baseUrl + " …", "pending");
+    try {
+      await service.checkConnection();
+      setApiStatus("Connected. The API hot-search endpoint responded successfully.", "success");
+      notify("Kugou API service connected.", "success");
+    } catch (error) {
+      const detail = error?.message || String(error);
+      const hint = /failed to fetch|networkerror|load failed/i.test(detail)
+        ? " Check that the Termux server is running and that browser CORS access is allowed."
+        : "";
+      setApiStatus("Connection failed: " + detail + hint, "error");
+      notify("Kugou API connection failed.", "error");
+    } finally {
+      if (checkApiButton) {
+        checkApiButton.disabled = false;
+        checkApiButton.textContent = "Test connection";
+      }
+      if (saveApiButton) saveApiButton.disabled = false;
+    }
+  });
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
   document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});activeCreatorNetwork?.setMotionMode(event.target.value);notify(event.target.value==="soft"?"Network motion set to Soft.":"Network motion set to Plastic.");});

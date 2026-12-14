@@ -494,3 +494,112 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   .library-trash-track-artist{grid-column:2}
   .library-trash-track-added{display:none}
 }
+
+
+/* Music client shell: responsive local library and always-available player. */
+.music-home-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:270px;margin:8px 0 24px;padding:clamp(24px,4vw,42px);overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:24px;background:radial-gradient(ellipse at 78% 44%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 38%),linear-gradient(125deg,color-mix(in srgb,var(--surface) 94%,var(--accent)),var(--surface));}
+.music-home-copy{position:relative;z-index:2;max-width:620px}
+.music-home-copy h2{font:700 clamp(32px,5.2vw,56px)/1.03 "Space Grotesk",sans-serif;letter-spacing:-.055em;margin:13px 0}
+.music-home-copy h2 span{color:var(--accent)}
+.music-home-copy>p:not(.eyebrow){max-width:560px;color:var(--muted);font-size:13px;line-height:1.75}
+.music-home-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.music-home-orbit{position:relative;flex:0 0 210px;width:210px;height:210px;margin:0 5% 0 0}
+.orbit{position:absolute;inset:10px;border:1px solid color-mix(in srgb,var(--accent) 34%,transparent);border-radius:50%;transform:rotate(-25deg) scaleY(.56)}
+.orbit-two{inset:0;border-color:color-mix(in srgb,#70c9c1 35%,transparent);transform:rotate(48deg) scaleY(.68)}
+.orbit-disc{position:absolute;inset:54px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 25%,var(--surface-raised)),var(--surface));box-shadow:0 18px 50px rgba(0,0,0,.22);font-size:54px;color:var(--accent)}
+.orbit-spark{position:absolute;color:var(--accent);font-size:20px}.spark-one{top:20px;right:25px}.spark-two{bottom:24px;left:20px;color:#72cfc0}
+.music-home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 28px}
+.music-home-stats article{display:grid;gap:6px;padding:17px 19px;border:1px solid var(--line);border-radius:15px;background:var(--surface)}
+.music-home-stats article span,.music-home-stats article small{color:var(--muted);font-size:10px}
+.music-home-stats article strong{font:600 27px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.local-music-panel{margin-top:20px}
+.local-music-panel .panel-heading{align-items:center}
+.local-music-panel .panel-heading p{max-width:620px;line-height:1.6}
+.local-import-button{position:relative;overflow:hidden}
+.local-import-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.local-audio-list{display:grid;gap:0}
+.local-audio-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.local-audio-main{display:flex;align-items:center;gap:13px;min-width:0;padding:6px 4px;border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.local-audio-main:hover .local-audio-copy strong{color:var(--accent)}
+.local-audio-index{width:25px;color:var(--muted);font:11px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.local-audio-copy{display:grid;gap:4px;min-width:0}
+.local-audio-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.local-audio-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}
+.local-audio-duration{color:var(--muted);font:10px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.local-audio-empty{display:grid;gap:7px;padding:28px 12px;color:var(--muted);font-size:11px;text-align:center}
+.local-audio-empty strong{color:var(--text);font-size:12px}
+.client-tools-block{margin-bottom:12px}
+#music-player-dock{position:fixed;left:248px;right:0;bottom:0;z-index:30}
+.music-player-bar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(250px,1.25fr) minmax(150px,1fr);align-items:center;gap:18px;min-height:82px;padding:10px clamp(16px,3vw,36px);border-top:1px solid var(--line);background:color-mix(in srgb,var(--sidebar) 94%,transparent);backdrop-filter:blur(20px);box-shadow:0 -12px 40px rgba(0,0,0,.13)}
+.music-player-track{display:flex;align-items:center;gap:12px;min-width:0}
+.music-player-art{flex:0 0 48px;width:48px;height:48px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--accent) 34%,var(--line));border-radius:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 22%,var(--surface-raised)),var(--surface));color:var(--accent);font-size:23px}
+.music-player-track-copy{display:grid;gap:5px;min-width:0}
+.music-player-track-copy strong,.music-player-track-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-player-track-copy strong{font-size:12px}
+.music-player-track-copy span{color:var(--muted);font-size:10px}
+.music-player-center{display:grid;gap:8px;min-width:0}
+.music-player-controls{display:flex;align-items:center;justify-content:center;gap:13px}
+.player-control,.player-play,.player-queue-toggle,.player-clear-queue,.player-queue-remove{border:0;background:transparent;color:var(--muted);cursor:pointer}
+.player-control{min-width:28px;height:28px;border-radius:8px;font-size:14px}
+.player-control:hover,.player-control.is-active{color:var(--accent);background:var(--surface-raised)}
+.player-play{width:34px;height:34px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:50%;background:var(--accent-strong);color:#11131a;font-size:14px;font-weight:700}
+.player-play:disabled{opacity:.4;cursor:not-allowed}
+.music-player-progress{display:grid;grid-template-columns:33px minmax(0,1fr) 33px;align-items:center;gap:9px}
+.music-player-progress span{color:var(--muted);font:9px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.player-seek,.player-volume{width:100%;height:4px;accent-color:var(--accent-strong);cursor:pointer}
+.music-player-extra{display:flex;align-items:center;justify-content:flex-end;gap:18px}
+.player-queue-toggle{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:10px}
+.player-queue-toggle span{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;border-radius:50%;background:var(--surface-raised);color:var(--text)}
+.player-volume-label{display:flex;align-items:center;gap:8px;max-width:105px;color:var(--muted);font-size:13px}
+.player-volume{width:76px}
+.music-player-error{position:absolute;right:14px;bottom:90px;max-width:min(420px,calc(100vw - 28px));padding:10px 13px;border:1px solid color-mix(in srgb,var(--danger) 45%,var(--line));border-radius:10px;background:var(--surface);color:var(--danger);font-size:10px;box-shadow:var(--shadow)}
+.music-player-queue{position:absolute;right:24px;bottom:91px;width:min(390px,calc(100vw - 32px));max-height:min(54vh,460px);overflow:auto;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--sidebar);box-shadow:var(--shadow)}
+.music-player-queue-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:12px}
+.player-clear-queue{font-size:10px}
+.music-player-queue-list{display:grid}
+.music-player-queue-row{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.music-player-queue-row.is-current .music-player-queue-track strong{color:var(--accent)}
+.music-player-queue-track{display:grid;gap:4px;min-width:0;padding:6px 2px;border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.music-player-queue-track strong,.music-player-queue-track small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-player-queue-track strong{font-size:11px}
+.music-player-queue-track small{color:var(--muted);font-size:9px}
+.player-queue-remove{font-size:18px}
+.music-player-queue-empty{padding:18px 5px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:900px){
+  .music-player-bar{grid-template-columns:minmax(120px,1fr) minmax(210px,1.2fr);gap:10px}
+  .music-player-extra{display:none}
+}
+@media(max-width:720px){
+  #music-player-dock{left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom))}
+  .music-player-bar{grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:72px;padding:8px 13px}
+  .music-player-track{gap:9px}
+  .music-player-art{flex-basis:42px;width:42px;height:42px}
+  .music-player-center{display:flex;align-items:center;justify-content:flex-end}
+  .music-player-controls{gap:7px}
+  .music-player-controls [data-player="shuffle"],.music-player-controls [data-player="repeat"]{display:none}
+  .music-player-progress{display:none}
+  .player-play{width:36px;height:36px}
+  .music-player-extra{display:none}
+  .music-player-error{right:10px;bottom:82px}
+  .music-player-queue{right:10px;bottom:82px;width:calc(100vw - 20px)}
+  .page-content{padding-bottom:164px}
+  .music-home-hero{min-height:230px;padding:24px 20px}
+  .music-home-orbit{flex-basis:125px;width:125px;height:125px;margin-right:0}
+  .orbit-disc{inset:34px;font-size:32px}
+  .music-home-stats{gap:7px}
+  .music-home-stats article{padding:13px 11px}
+  .music-home-stats article strong{font-size:22px}
+  .music-home-stats article small{font-size:9px}
+  .local-music-panel .panel-heading{align-items:flex-start;flex-direction:column}
+  .local-import-button{width:100%}
+}
+@media(max-width:420px){
+  .music-home-orbit{flex-basis:84px;width:84px;height:84px;opacity:.75}
+  .orbit-disc{inset:23px;font-size:25px}
+  .music-home-copy h2{font-size:31px}
+  .music-home-hero{gap:5px}
+  .music-home-stats article span{font-size:9px}
+  .local-audio-duration{display:none}
+  .music-player-track-copy strong{font-size:11px}
+  .music-player-track-copy span{font-size:9px}
+}

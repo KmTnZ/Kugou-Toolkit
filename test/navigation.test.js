@@ -9,7 +9,7 @@ test("defines the six primary application navigation sections", () => {
 });
 
 test("labels import and analysis destinations clearly", () => {
-  assert.equal(getNavigationItem("playlist-analyzer").label, "Music Import");
+  assert.equal(getNavigationItem("playlist-analyzer").label, "Import");
   assert.equal(getNavigationItem("analysis").label, "Analysis");
   assert.equal(getNavigationItem("search").label, "Search");
 });

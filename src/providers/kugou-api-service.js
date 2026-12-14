@@ -125,7 +125,12 @@ export function createKugouApiService(options = {}) {
 
   async function request(path, params = {}, init = {}) {
     const url = new URL(baseUrl + path);
-    for (const [key, value] of Object.entries(params)) {
+    const requestParams = { ...params };
+    // KuGouMusicApi keeps its own login session; MGD's account state is separate.
+    // The token is held in sessionStorage and sent only to the explicitly configured service.
+    const authCookie = getApiAuthCookie();
+    if (authCookie && !("cookie" in requestParams)) requestParams.cookie = authCookie;
+    for (const [key, value] of Object.entries(requestParams)) {
       if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
     }
     const controller = new AbortController();
@@ -229,4 +234,162 @@ export function createKugouApiService(options = {}) {
   }
 
   return Object.freeze({ baseUrl, request, checkConnection, search, resolvePlayUrl });
+}
+
+
+const API_AUTH_STORAGE_KEY = "kugou-toolkit-api-auth-session-v1";
+function getApiAuth() {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(API_AUTH_STORAGE_KEY);
+    const value = raw ? JSON.parse(raw) : null;
+    return value && typeof value.token === "string" && value.token && typeof value.userid === "string" && value.userid
+      ? value : null;
+  } catch { return null; }
+}
+function getApiAuthCookie() {
+  const auth = getApiAuth();
+  return auth ? "token=" + auth.token + ";userid=" + auth.userid : "";
+}
+function apiData(payload) {
+  return payload?.data ?? payload?.body?.data ?? payload?.body ?? payload?.result ?? payload;
+}
+function findValue(value, keys, depth = 0) {
+  if (!value || typeof value !== "object" || depth > 5) return "";
+  for (const key of keys) {
+    const found = value[key];
+    if (typeof found === "string" || typeof found === "number") {
+      const text = String(found).trim();
+      if (text) return text;
+    }
+  }
+  for (const child of Object.values(value)) {
+    const found = findValue(child, keys, depth + 1);
+    if (found) return found;
+  }
+  return "";
+}
+function loginMessage(payload) {
+  return safeText(payload?.msg || payload?.message || payload?.error || payload?.body?.msg || payload?.body?.message);
+}
+async function createQrLogin(service) {
+  const stamp = Date.now();
+  const keyPayload = await service.request("/login/qr/key", { timestamp: stamp });
+  const key = findValue(apiData(keyPayload), ["key", "qrkey", "qr_key"]);
+  if (!key) throw new Error(loginMessage(keyPayload) || "The API did not return a QR login key.");
+  const qrPayload = await service.request("/login/qr/create", { key, qrimg: 1, timestamp: Date.now() });
+  const data = apiData(qrPayload);
+  const image = findValue(data, ["qrimg", "qrcode_img", "qr_image", "base64", "img"]);
+  const qrText = findValue(data, ["qrcode", "url", "qr_url", "qrdata", "qr_data"]);
+  let imageUrl = "";
+  if (image) imageUrl = image.startsWith("data:") ? image : "data:image/png;base64," + image.replace(/^data:image\\/[^;]+;base64,/i, "");
+  else if (/^https?:\\/\\//i.test(qrText)) imageUrl = qrText;
+  else if (qrText) imageUrl = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent(qrText);
+  if (!imageUrl) throw new Error("The API did not return a usable QR code image.");
+  return { key, imageUrl };
+}
+async function pollQrLogin(service, key) {
+  const payload = await service.request("/login/qr/check", { key, timestamp: Date.now() });
+  const data = apiData(payload);
+  const code = Number(findValue(data, ["status", "code", "qr_status"]) || findValue(payload, ["status"]));
+  if (code === 4) {
+    const token = findValue(data, ["token", "clienttoken", "client_token"]);
+    const userid = findValue(data, ["userid", "user_id", "kugou_id", "kugouid"]);
+    if (!token || !userid) throw new Error("QR authorization succeeded, but the API did not return both token and user ID.");
+    const auth = { token, userid, savedAt: Date.now() };
+    globalThis.sessionStorage?.setItem(API_AUTH_STORAGE_KEY, JSON.stringify(auth));
+    return { state: "success", auth };
+  }
+  if (code === 0 || code === -1 || /expired/i.test(loginMessage(payload))) return { state: "expired" };
+  if (code === 2) return { state: "confirm" };
+  if (code === 1 || code === 3 || code === 5) return { state: "waiting" };
+  const token = findValue(data, ["token", "clienttoken", "client_token"]);
+  const userid = findValue(data, ["userid", "user_id", "kugou_id", "kugouid"]);
+  if (token && userid) {
+    const auth = { token, userid, savedAt: Date.now() };
+    globalThis.sessionStorage?.setItem(API_AUTH_STORAGE_KEY, JSON.stringify(auth));
+    return { state: "success", auth };
+  }
+  return { state: "waiting" };
+}
+function mountApiLoginPanel() {
+  const row = document.querySelector(".setting-row-api");
+  if (!row || row.querySelector(".api-login-panel")) return;
+  const controls = row.querySelector(".api-service-controls");
+  if (!controls) return;
+  const panel = document.createElement("section");
+  panel.className = "api-login-panel";
+  panel.innerHTML = '<div class="api-login-heading"><strong>KuGouMusicApi account</strong><span class="api-login-badge" data-api-login-state>Not signed in</span></div><p class="api-login-help">This login belongs to the API service and is separate from MGD. Scan with the Kugou app to authorize this client.</p><div class="api-login-actions"><button class="button button-primary" type="button" data-api-login-start>QR code login</button><button class="button button-quiet" type="button" data-api-login-logout hidden>Sign out</button></div><div class="api-login-qr" data-api-login-qr hidden><img alt="Kugou account login QR code"><p data-api-login-message role="status" aria-live="polite"></p></div>';
+  controls.append(panel);
+  const stateLabel = panel.querySelector("[data-api-login-state]");
+  const startButton = panel.querySelector("[data-api-login-start]");
+  const logoutButton = panel.querySelector("[data-api-login-logout]");
+  const qrBox = panel.querySelector("[data-api-login-qr]");
+  const qrImage = qrBox.querySelector("img");
+  const message = panel.querySelector("[data-api-login-message]");
+  let pollTimer = 0;
+  let active = false;
+  const serviceForPanel = () => {
+    const input = document.querySelector("#setting-kugou-api-url");
+    const value = input?.value?.trim() || "";
+    if (!value) throw new Error("Save the API service URL before signing in.");
+    return createKugouApiService({ baseUrl: value, timeoutMs: 15000 });
+  };
+  const refresh = () => {
+    const auth = getApiAuth();
+    stateLabel.textContent = auth ? "Signed in · " + auth.userid : "Not signed in";
+    stateLabel.dataset.signedIn = auth ? "true" : "false";
+    logoutButton.hidden = !auth;
+    startButton.textContent = auth ? "Refresh QR login" : "QR code login";
+  };
+  const stopPolling = () => { if (pollTimer) clearTimeout(pollTimer); pollTimer = 0; active = false; };
+  const poll = async (service, key) => {
+    if (!active) return;
+    try {
+      const result = await pollQrLogin(service, key);
+      if (result.state === "success") {
+        stopPolling(); message.textContent = "Login successful. API account is ready."; refresh(); return;
+      }
+      if (result.state === "expired") {
+        stopPolling(); message.textContent = "QR code expired. Generate a new one to continue."; return;
+      }
+      message.textContent = result.state === "confirm" ? "Scanned. Confirm the login on your phone…" : "Waiting for scan…";
+    } catch (error) {
+      stopPolling(); message.textContent = error.message || "Could not check login status."; return;
+    }
+    pollTimer = setTimeout(() => void poll(service, key), 1800);
+  };
+  startButton.addEventListener("click", async () => {
+    stopPolling();
+    startButton.disabled = true;
+    message.textContent = "Generating QR code…";
+    qrBox.hidden = false;
+    try {
+      const service = serviceForPanel();
+      const qr = await createQrLogin(service);
+      qrImage.src = qr.imageUrl;
+      message.textContent = "Open Kugou and scan this code.";
+      active = true;
+      pollTimer = setTimeout(() => void poll(service, qr.key), 1200);
+    } catch (error) {
+      message.textContent = error.message || "Could not start QR login.";
+    } finally { startButton.disabled = false; }
+  });
+  logoutButton.addEventListener("click", () => {
+    stopPolling();
+    try { globalThis.sessionStorage?.removeItem(API_AUTH_STORAGE_KEY); } catch {}
+    qrBox.hidden = true;
+    message.textContent = "Signed out from the API service.";
+    refresh();
+  });
+  window.addEventListener("pagehide", stopPolling, { once: true });
+  refresh();
+}
+if (typeof document !== "undefined") {
+  const observeSettings = () => mountApiLoginPanel();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observeSettings, { once: true });
+  else observeSettings();
+  if (typeof MutationObserver !== "undefined") {
+    const observer = new MutationObserver(observeSettings);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
 }

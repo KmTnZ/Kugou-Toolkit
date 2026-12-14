@@ -72,3 +72,35 @@ test("repeat and shuffle controls update player state", () => {
   assert.equal(player.toggleRepeat(), "off");
   assert.equal(player.toggleShuffle(), true);
 });
+
+test("clearing the queue invalidates an in-flight source resolution", async () => {
+  const audio = new FakeAudio();
+  let resolveSource;
+  const player = createAudioPlayer({
+    audio,
+    resolveSource: () => new Promise((resolve) => { resolveSource = resolve; })
+  });
+  const pending = player.playTrack({ id: "slow", title: "Slow track" });
+  player.clearQueue();
+  resolveSource("https://cdn.example.test/slow.mp3");
+  assert.equal(await pending, false);
+  assert.equal(player.getState().queue.length, 0);
+  assert.equal(player.getState().isPlaying, false);
+  assert.equal(audio.src, "");
+});
+
+test("pausing cancels a pending source resolution", async () => {
+  const audio = new FakeAudio();
+  let resolveSource;
+  const player = createAudioPlayer({
+    audio,
+    resolveSource: () => new Promise((resolve) => { resolveSource = resolve; })
+  });
+  const pending = player.playTrack({ id: "slow", title: "Slow track" });
+  player.pause();
+  resolveSource("https://cdn.example.test/slow.mp3");
+  assert.equal(await pending, false);
+  assert.equal(player.getState().isLoading, false);
+  assert.equal(player.getState().isPlaying, false);
+  assert.equal(audio.src, "");
+});

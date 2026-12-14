@@ -165,6 +165,7 @@ export function createKugouApiService(options = {}) {
       }
       return payload;
     } catch (error) {
+      if (externalSignal?.aborted) throw new Error("Kugou API service request was cancelled.");
       if (controller.signal.aborted) throw new Error("Kugou API service timed out.");
       throw error;
     } finally {

@@ -29,6 +29,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Run test suite
+        run: node --test
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

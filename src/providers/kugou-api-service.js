@@ -128,7 +128,7 @@ export function createKugouApiService(options = {}) {
     const requestParams = { ...params };
     // KuGouMusicApi keeps its own login session; MGD's account state is separate.
     // The token is held in sessionStorage and sent only to the explicitly configured service.
-    const authCookie = getApiAuthCookie();
+    const authCookie = getApiAuthCookie(baseUrl);
     if (authCookie && !("cookie" in requestParams)) requestParams.cookie = authCookie;
     for (const [key, value] of Object.entries(requestParams)) {
       if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
@@ -246,9 +246,10 @@ function getApiAuth() {
       ? value : null;
   } catch { return null; }
 }
-function getApiAuthCookie() {
+function getApiAuthCookie(serviceUrl) {
   const auth = getApiAuth();
-  return auth ? "token=" + auth.token + ";userid=" + auth.userid : "";
+  if (!auth || auth.serviceUrl !== serviceUrl) return "";
+  return "token=" + auth.token + ";userid=" + auth.userid;
 }
 function apiData(payload) {
   return payload?.data ?? payload?.body?.data ?? payload?.body ?? payload?.result ?? payload;
@@ -294,7 +295,7 @@ async function pollQrLogin(service, key) {
     const token = findValue(data, ["token", "clienttoken", "client_token"]);
     const userid = findValue(data, ["userid", "user_id", "kugou_id", "kugouid"]);
     if (!token || !userid) throw new Error("QR authorization succeeded, but the API did not return both token and user ID.");
-    const auth = { token, userid, savedAt: Date.now() };
+    const auth = { token, userid, serviceUrl: service.baseUrl, savedAt: Date.now() };
     globalThis.sessionStorage?.setItem(API_AUTH_STORAGE_KEY, JSON.stringify(auth));
     return { state: "success", auth };
   }
@@ -335,10 +336,11 @@ function mountApiLoginPanel() {
   };
   const refresh = () => {
     const auth = getApiAuth();
-    stateLabel.textContent = auth ? "Signed in · " + auth.userid : "Not signed in";
-    stateLabel.dataset.signedIn = auth ? "true" : "false";
+    const matchesService = Boolean(auth && auth.serviceUrl === (document.querySelector("#setting-kugou-api-url")?.value?.trim() || ""));
+    stateLabel.textContent = matchesService ? "Signed in · " + auth.userid : auth ? "Signed in to another API" : "Not signed in";
+    stateLabel.dataset.signedIn = matchesService ? "true" : "false";
     logoutButton.hidden = !auth;
-    startButton.textContent = auth ? "Refresh QR login" : "QR code login";
+    startButton.textContent = matchesService ? "Refresh QR login" : "QR code login";
   };
   const stopPolling = () => { if (pollTimer) clearTimeout(pollTimer); pollTimer = 0; active = false; };
   const poll = async (service, key) => {

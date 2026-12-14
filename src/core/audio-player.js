@@ -73,7 +73,10 @@ export function createAudioPlayer(options = {}) {
 
     try {
       const source = await resolveSource(track);
-      if (token !== loadToken) return false;
+      if (token !== loadToken) {
+        if (typeof source === "string" && source.startsWith("blob:")) URL.revokeObjectURL(source);
+        return false;
+      }
       if (typeof source !== "string" || !/^(https?:|blob:)/i.test(source)) {
         throw new Error("This item has no playable audio source yet. Import an audio file or connect a playback provider.");
       }
@@ -150,8 +153,10 @@ export function createAudioPlayer(options = {}) {
   }
 
   function pause() {
+    loadToken += 1;
     audio.pause();
     state.isPlaying = false;
+    state.isLoading = false;
     emit();
   }
 

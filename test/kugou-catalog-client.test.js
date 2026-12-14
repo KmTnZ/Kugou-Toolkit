@@ -165,7 +165,9 @@ test("falls back to the mobile CDN when the retry search host is unavailable", a
 test("reports a useful timeout after all search hosts fail to respond", async () => {
   const result = await searchKugouCatalog("Color Bass", "song", 1, {
     timeoutMs: 10,
-    fetchImpl: async () => new Promise(() => {})
+    fetchImpl: async (_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    })
   }).catch((error) => error);
 
   assert.match(result.message, /did not respond in time/i);

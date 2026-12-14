@@ -298,6 +298,10 @@ async function refreshLocalAudioList() {
   try {
     localAudioRecords = await localAudioLibrary.list();
     if (count) count.textContent = String(localAudioRecords.length);
+    const queueAllButton = document.querySelector("#local-audio-queue-all");
+    const playAllButton = document.querySelector("#local-audio-play-all");
+    if (queueAllButton) queueAllButton.disabled = !localAudioRecords.length;
+    if (playAllButton) playAllButton.disabled = !localAudioRecords.length;
     slot.innerHTML = localAudioRecords.length
       ? localAudioRecords.map(localAudioRow).join("")
       : '<div class="local-audio-empty"><strong>Your local music shelf is empty.</strong><span>Import audio files from this device to build a private library.</span></div>';
@@ -325,7 +329,7 @@ function localAudioTrack(record) {
 function queueAllLocalAudio(playNow = false) {
   if (!localAudioRecords.length) return;
   if (playNow) musicPlayer.clearQueue();
-  localAudioRecords.slice().reverse().forEach((record) => musicPlayer.addToQueue(localAudioTrack(record)));
+  localAudioRecords.forEach((record) => musicPlayer.addToQueue(localAudioTrack(record)));
   if (playNow) void musicPlayer.playAt(0);
   notify(playNow ? "Playing your local music library." : "Local tracks added to the playback queue.", "success");
 }

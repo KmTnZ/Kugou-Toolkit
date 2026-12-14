@@ -130,6 +130,12 @@ export function createKugouApiService(options = {}) {
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const externalSignal = init.signal;
+    const abort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) controller.abort();
+      else externalSignal.addEventListener("abort", abort, { once: true });
+    }
     try {
       const response = await fetchImpl(url.toString(), {
         method: init.method || "GET",
@@ -163,6 +169,7 @@ export function createKugouApiService(options = {}) {
       throw error;
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener("abort", abort);
     }
   }
 
@@ -179,8 +186,9 @@ export function createKugouApiService(options = {}) {
     const pageNumber = Math.max(1, Math.floor(Number(page) || 1));
     const pageSize = Math.min(50, Math.max(1, Math.floor(Number(options.pageSize) || 20)));
     const payload = await request("/search", {
-      keywords: keyword, keyword, type, page: pageNumber, pagesize: pageSize
-    });
+      keywords: keyword, keyword, type: type === "artist" ? "author" : type,
+      page: pageNumber, pagesize: pageSize
+    }, { signal: options.signal });
     const normalize = type === "song" ? normalizeSong : type === "album" ? normalizeAlbum : normalizeArtist;
     const items = rowsFrom(payload).map(normalize).filter(Boolean);
     const total = totalFrom(payload, (pageNumber - 1) * pageSize + items.length);

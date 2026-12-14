@@ -19,6 +19,7 @@ import { fetchMusicBrainzTags, fetchMusicBrainzDetails } from "./providers/music
 import { searchKugouCatalog, fetchKugouAlbum, fetchKugouArtist, fetchKugouArtistAlbums, fetchKugouArtistSongs } from "./providers/kugou-catalog-client.js";
 import { createLibraryWorkspace } from "./ui/library-workspace.js";
 import { createMusicSearch } from "./ui/music-search.js";
+import { createKugouApiService } from "./providers/kugou-api-service.js";
 
 const settings = createSettingsStore(window.localStorage);
 const temporaryLibraryStorage = new Map();
@@ -73,6 +74,16 @@ window.addEventListener("popstate", restoreHistory);
 history.replaceState({ ...(history.state || {}), [HISTORY_MARKER]: { page: state.page, layer: "page" } }, "", location.href);
 const app = document.querySelector("#app");
 const localAudioLibrary = createLocalAudioLibrary();
+function configuredKugouApiService() {
+  const baseUrl = settings.get().kugouApiBaseUrl.trim();
+  return baseUrl ? createKugouApiService({ baseUrl }) : null;
+}
+async function searchMusicCatalog(query, type, pageNumber, requestOptions) {
+  const service = configuredKugouApiService();
+  return service
+    ? service.search(query, type, pageNumber, requestOptions)
+    : searchKugouCatalog(query, type, pageNumber, requestOptions);
+}
 const audioElement = new Audio();
 const musicPlayer = createAudioPlayer({
   audio: audioElement,
@@ -82,7 +93,14 @@ const musicPlayer = createAudioPlayer({
       if (!blob) throw new Error("This local audio file is no longer available.");
       return URL.createObjectURL(blob);
     }
-    return track?.audioUrl || track?.playUrl || track?.play_url || "";
+    const directUrl = track?.audioUrl || track?.playUrl || track?.play_url || "";
+    if (directUrl) return directUrl;
+    const service = configuredKugouApiService();
+    if (service) return service.resolvePlayUrl(track);
+    if (track?.identifiers?.some((item) => item.provider === "kugou-hash")) {
+      throw new Error("Connect a trusted self-hosted Kugou API service in Settings to play online tracks.");
+    }
+    return "";
   }
 });
 let musicPlayerUI = null;
@@ -109,7 +127,16 @@ const dialog = createTrackDetailDialog({
   loadMoreInfo: async (track) => fetchMusicBrainzDetails(track),
   onOpenAlbum: (album) => openCatalogEntity("album", album),
   onOpenArtist: (artist) => openCatalogEntity("artist", artist),
-  onAddToPlaylist: (track) => choosePlaylistForTrack(track)
+  onAddToPlaylist: (track) => choosePlaylistForTrack(track),
+  onPlayTrack: async (track) => {
+    const played = await musicPlayer.playTrack(track);
+    if (!played) notify(musicPlayer.getState().error || "Playback could not be started.", "error");
+    else notify("Playing now.", "success");
+  },
+  onQueueTrack: (track) => {
+    musicPlayer.addToQueue(track);
+    notify("Added to the playback queue.", "success");
+  }
 });
 
 function esc(value) {
@@ -964,6 +991,7 @@ function settingsPage() {
     '<div class="setting-row"><div><strong>Compact layout</strong><p>Reduce spacing in lists and tables.</p></div><input id="setting-compact" type="checkbox" ' + (current.compactMode?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Network motion</strong><p>Choose how creator connections move.</p></div><select id="setting-network-motion"><option value="soft" '+ (current.networkMotionMode==="soft"?"selected":"") + '>Soft</option><option value="plastic" '+ (current.networkMotionMode==="plastic"?"selected":"") + '>Plastic</option></select></div>' +
+    '<div class="setting-row setting-row-api"><div><strong>Kugou API service</strong><p>Connect a self-hosted KuGouMusicApi or KugouMusic.NET service for signed playback URLs and expanded catalogue access. Only connect a server you trust.</p></div><div class="api-service-controls"><input id="setting-kugou-api-url" type="url" autocomplete="url" placeholder="https://your-kugou-api.example" value="' + esc(current.kugouApiBaseUrl) + '"><div class="api-service-actions"><button class="button button-quiet" id="setting-save-api">Save service</button><button class="button button-primary" id="setting-check-api">Test connection</button></div><p id="setting-api-status" class="api-service-status" role="status" aria-live="polite">' + (current.kugouApiBaseUrl ? "Service configured. Test the connection to enable online playback." : "Not connected. Direct catalogue search remains available.") + '</p></div></div>' +
     '<div class="setting-row"><div><strong>Local data</strong><p>Remove saved playlists and restore default preferences.</p></div><button class="button button-danger" id="reset-data">Reset local data</button></div></section>';
 }
 function render() {
@@ -986,13 +1014,13 @@ function render() {
   if (page === "library") {
     libraryWorkspace = createLibraryWorkspace(document.querySelector("#library-workspace"), {
       library,
-      searchSongs: (query, pageNumber) => searchKugouCatalog(query, "song", pageNumber),
+      searchSongs: (query, pageNumber) => searchMusicCatalog(query, "song", pageNumber),
       onTrackSelect: (track, trigger) => dialog.open(track, trigger)
     });
   }
   if (page === "search") {
     catalogWorkspace = createMusicSearch(document.querySelector("#music-search-root"), {
-      searchCatalog: (query, type, pageNumber, requestOptions) => searchKugouCatalog(query, type, pageNumber, requestOptions),
+      searchCatalog: (query, type, pageNumber, requestOptions) => searchMusicCatalog(query, type, pageNumber, requestOptions),
       loadAlbum: (id, pageNumber) => fetchKugouAlbum(id, pageNumber),
       loadArtist: (id) => fetchKugouArtist(id),
       loadArtistAlbums: (id, pageNumber) => fetchKugouArtistAlbums(id, pageNumber),

@@ -28,6 +28,7 @@ export function createMusicPlayerUI(root, player) {
           <button type="button" class="player-play" data-player="toggle" aria-label="Play or pause" title="Play or pause">▶</button>
           <button type="button" class="player-control" data-player="next" aria-label="Next track" title="Next">▶|</button>
           <button type="button" class="player-control player-repeat" data-player="repeat" aria-label="Change repeat mode" title="Repeat off">↻</button>
+          <button type="button" class="player-control player-queue-mobile" data-player="queue" aria-label="Open playback queue" aria-expanded="false" title="Queue">☷</button>
         </div>
         <div class="music-player-progress">
           <span class="player-current-time">0:00</span>

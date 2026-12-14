@@ -625,3 +625,16 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   .setting-row-api{display:grid;grid-template-columns:1fr}
   .api-service-controls{width:100%}
 }
+
+
+/* Kugou API account sign-in */
+.api-login-panel{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--surface-raised)}
+.api-login-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.api-login-heading strong{font-size:12px}
+.api-login-badge{font-size:10px;color:var(--muted);padding:5px 9px;border:1px solid var(--line);border-radius:999px}
+.api-login-badge[data-signed-in="true"]{color:#70c99b;border-color:#70c99b66}
+.api-login-help{color:var(--muted);font-size:11px;line-height:1.6;margin:10px 0 13px}
+.api-login-actions{display:flex;flex-wrap:wrap;gap:8px}
+.api-login-qr{margin-top:14px;padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+.api-login-qr img{display:block;width:min(240px,100%);aspect-ratio:1;object-fit:contain;margin:0 auto 10px;background:#fff;border-radius:8px}
+.api-login-qr p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}

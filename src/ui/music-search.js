@@ -98,6 +98,13 @@ export function createMusicSearch(root, options = {}) {
     try { input.setSelectionRange(position.start, position.end); } catch {}
   }
 
+  function render() {
+    if (disposed) return;
+    root.replaceChildren();
+    if (currentDetail) renderEntity();
+    else renderSearch();
+  }
+
   function makeResultRow(type, item, index) {
     const row = node("button", "music-search-result");
     row.type = "button";

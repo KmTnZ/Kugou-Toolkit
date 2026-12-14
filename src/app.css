@@ -614,3 +614,14 @@ html,body,#app{width:100%;min-width:0;max-width:100%;overflow-x:clip}
   .local-library-actions .local-import-button{grid-column:1/-1;width:100%}
   .player-queue-mobile{display:inline-flex;align-items:center;justify-content:center}
 }
+
+/* API service settings panel. */
+.setting-row-api{align-items:flex-start}
+.api-service-controls{display:grid;gap:9px;width:min(100%,420px)}
+.api-service-controls>input{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-raised);color:var(--text);font:inherit;font-size:11px}
+.api-service-actions{display:flex;gap:8px;flex-wrap:wrap}
+.api-service-status{margin:0;color:var(--muted);font-size:10px;line-height:1.6}
+@media(max-width:720px){
+  .setting-row-api{display:grid;grid-template-columns:1fr}
+  .api-service-controls{width:100%}
+}

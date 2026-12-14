@@ -110,7 +110,7 @@ test("falls back to MusicBrainz artist results when Kugou artist search is unava
     }
   });
 
-  assert.equal(calls, 3);
+  assert.equal(calls, 4);
   assert.equal(result.items[0].provider, "musicbrainz");
   assert.equal(result.items[0].name, "Example Artist");
 });
@@ -138,8 +138,35 @@ test("falls back to artist IDs derived from matching Kugou song results", async 
     }
   });
 
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.items[0].provider, "kugou");
   assert.equal(result.items[0].id, "artist-789");
   assert.equal(result.items[0].name, "Example Artist");
+});
+
+
+test("falls back to the mobile CDN when the retry search host is unavailable", async () => {
+  const hosts = [];
+  const result = await searchKugouCatalog("Color Bass", "song", 1, {
+    fetchImpl: async (url) => {
+      hosts.push(new URL(String(url)).hostname);
+      if (hosts.length === 1) return new Response("Unavailable", { status: 503 });
+      return jsonResponse({
+        status: 1,
+        data: { total: 1, info: [{ SongName: "Fallback Track", SingerName: "Fallback Artist" }] }
+      });
+    }
+  });
+
+  assert.deepEqual(hosts, ["msearchretry.kugou.com", "mobilecdn.kugou.com"]);
+  assert.equal(result.items[0].title, "Fallback Track");
+});
+
+test("reports a useful timeout after all search hosts fail to respond", async () => {
+  const result = await searchKugouCatalog("Color Bass", "song", 1, {
+    timeoutMs: 10,
+    fetchImpl: async () => new Promise(() => {})
+  }).catch((error) => error);
+
+  assert.match(result.message, /did not respond in time/i);
 });

@@ -34,6 +34,21 @@ test("settings store validates and persists supported preferences", () => {
   assert.equal(store.reset().theme, "system");
 });
 
+test("settings store keeps the selected design theme and falls back to the default", () => {
+  const storage = memoryStorage();
+  const store = createSettingsStore(storage);
+  assert.equal(store.get().designTheme, "ai-generated");
+  assert.equal(store.update({ designTheme: "claude" }).designTheme, "claude");
+  assert.equal(store.get().designTheme, "claude");
+  assert.equal(store.update({ designTheme: "material-you" }).designTheme, "material-you");
+  assert.throws(() => store.update({ designTheme: "neon" }), /Design theme/);
+  assert.equal(store.get().designTheme, "material-you");
+  storage.setItem("kugou-toolkit-settings-v1", JSON.stringify({ theme: "dark", designTheme: "bogus" }));
+  assert.equal(store.get().designTheme, "ai-generated");
+  assert.equal(store.get().theme, "dark");
+  assert.equal(store.reset().designTheme, "ai-generated");
+});
+
 test("parses LRC metadata and timestamped lines", () => {
   const parsed = parseLrc("[ti:Example]\n[ar:Artist]\n[00:02.50]Second\n[00:01.00]First");
   assert.equal(parsed.metadata.ti, "Example");

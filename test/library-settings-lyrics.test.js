@@ -37,16 +37,20 @@ test("settings store validates and persists supported preferences", () => {
 test("settings store keeps the selected design theme and falls back to the default", () => {
   const storage = memoryStorage();
   const store = createSettingsStore(storage);
-  assert.equal(store.get().designTheme, "ai-generated");
+  assert.equal(store.get().designTheme, "spotify");
   assert.equal(store.update({ designTheme: "claude" }).designTheme, "claude");
   assert.equal(store.get().designTheme, "claude");
   assert.equal(store.update({ designTheme: "material-you" }).designTheme, "material-you");
+  for (const id of ["spotify", "apple", "fluent", "ant-design"]) assert.equal(store.update({ designTheme: id }).designTheme, id);
+  assert.throws(() => store.update({ designTheme: "ai-generated" }), /Design theme/);
   assert.throws(() => store.update({ designTheme: "neon" }), /Design theme/);
-  assert.equal(store.get().designTheme, "material-you");
+  assert.equal(store.get().designTheme, "ant-design");
   storage.setItem("kugou-toolkit-settings-v1", JSON.stringify({ theme: "dark", designTheme: "bogus" }));
-  assert.equal(store.get().designTheme, "ai-generated");
+  assert.equal(store.get().designTheme, "spotify");
   assert.equal(store.get().theme, "dark");
-  assert.equal(store.reset().designTheme, "ai-generated");
+  storage.setItem("kugou-toolkit-settings-v1", JSON.stringify({ designTheme: "ai-generated" }));
+  assert.equal(store.get().designTheme, "spotify");
+  assert.equal(store.reset().designTheme, "spotify");
 });
 
 test("parses LRC metadata and timestamped lines", () => {

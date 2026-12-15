@@ -1,13 +1,16 @@
 export const DESIGN_THEMES = Object.freeze([
-  Object.freeze({ id: "ai-generated", label: "AI generated" }),
+  Object.freeze({ id: "spotify", label: "Spotify" }),
   Object.freeze({ id: "claude", label: "Claude" }),
-  Object.freeze({ id: "material-you", label: "Material You" })
+  Object.freeze({ id: "material-you", label: "Material You" }),
+  Object.freeze({ id: "apple", label: "Apple" }),
+  Object.freeze({ id: "fluent", label: "Microsoft Fluent" }),
+  Object.freeze({ id: "ant-design", label: "Ant Design" })
 ]);
 const DESIGN_THEME_IDS = DESIGN_THEMES.map((item) => item.id);
 
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "system",
-  designTheme: "ai-generated",
+  designTheme: "spotify",
   compactMode: false,
   rememberLibrary: true,
   networkMotionMode: "soft",
@@ -26,7 +29,7 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
       const saved = JSON.parse(raw);
       return {
         theme: ["system", "light", "dark"].includes(saved.theme) ? saved.theme : "system",
-        designTheme: DESIGN_THEME_IDS.includes(saved.designTheme) ? saved.designTheme : "ai-generated",
+        designTheme: DESIGN_THEME_IDS.includes(saved.designTheme) ? saved.designTheme : "spotify",
         compactMode: saved.compactMode === true,
         rememberLibrary: saved.rememberLibrary !== false,
         networkMotionMode: ["soft", "silk"].includes(saved.networkMotionMode) ? "soft" : ["plastic", "elastic"].includes(saved.networkMotionMode) ? "plastic" : "soft",

@@ -729,3 +729,80 @@
 :root[data-design="windows-98"] .mobile-nav{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);border-width:2px 0 0 0;backdrop-filter:none}
 :root[data-design="windows-98"] .mobile-nav .nav-item{background:transparent}
 :root[data-design="windows-98"] .mobile-nav .nav-item.is-active{background:var(--sel)}
+
+/* =====================================================================
+   WINDOWS XP-style (Luna blue title bars, beige window face, soft 3D buttons, task pane sidebar;
+   no Microsoft logos, wallpapers or bitmaps are used)
+   ===================================================================== */
+:root[data-design="windows-xp"]{color-scheme:dark;--font-ui:Tahoma,"Trebuchet MS","Segoe UI",Verdana,Geneva,Arial,sans-serif;font-family:var(--font-ui);--bg:#3b3b38;--sidebar:#2d2d2b;--surface:#2a2a28;--surface-raised:#4a4a46;--line:#6b6b64;--text:#f2f2ee;--muted:#bdbdb4;--accent:#7fb0ff;--accent-strong:#316ac5;--chip:#4a4a46;--danger:#ff7b7b;--success:#6fd35a;--shadow:2px 2px 4px rgba(0,0,0,.6);--on-accent:#ffffff;--face:#3b3b38;--edge:#7a7a72;--frame:#0e1a33;--sel:#316ac5;--field:#1d1d1c;--desk:linear-gradient(180deg,#0e1a33 0%,#27406e 55%,#1b3a1b 56%,#102510 100%);--title:linear-gradient(180deg,#5a6b8c 0%,#364260 9%,#2f3a58 50%,#3b4a70 92%,#27324d 100%);--btn:linear-gradient(180deg,#5a5a56 0%,#4a4a46 86%,#35352f 100%);--task:linear-gradient(180deg,#4a4a46 0%,#2d2d2b 15%,#262624 85%,#171716 100%);--pane:linear-gradient(180deg,#3a4a6e 0%,#26314d 100%);--tcolor:#ffffff;}
+:root[data-design="windows-xp"][data-theme="light"]{color-scheme:light;--bg:#ece9d8;--sidebar:#6f8fe0;--surface:#ffffff;--surface-raised:#f4f2e8;--line:#aca899;--text:#000000;--muted:#4d4a3c;--accent:var(--accent);--accent-strong:#316ac5;--chip:#f4f2e8;--danger:#c40000;--success:#2c8a1e;--shadow:2px 2px 4px rgba(0,0,0,.4);--on-accent:#ffffff;--face:#ece9d8;--edge:#7f9db9;--frame:#003c74;--sel:#316ac5;--field:#ffffff;--desk:linear-gradient(180deg,#3a7bd5 0%,#7fb4f0 48%,#8fd06a 49%,#4f9b2f 100%);--title:linear-gradient(180deg,#0997ff 0%,#0053ee 9%,#0050ee 18%,#0066ff 92%,#0058e6 100%);--btn:linear-gradient(180deg,#ffffff 0%,#f4f3ee 86%,#d6d0c5 100%);--task:linear-gradient(180deg,#3168d5 0%,#4993e6 9%,#245edb 20%,#2155d6 85%,#1941a5 100%);--pane:linear-gradient(180deg,#7ba2e7 0%,#6375d6 100%);--tcolor:#ffffff;}
+@media(prefers-color-scheme:light){:root[data-design="windows-xp"][data-theme="system"]{color-scheme:light;--bg:#ece9d8;--sidebar:#6f8fe0;--surface:#ffffff;--surface-raised:#f4f2e8;--line:#aca899;--text:#000000;--muted:#4d4a3c;--accent:var(--accent);--accent-strong:#316ac5;--chip:#f4f2e8;--danger:#c40000;--success:#2c8a1e;--shadow:2px 2px 4px rgba(0,0,0,.4);--on-accent:#ffffff;--face:#ece9d8;--edge:#7f9db9;--frame:#003c74;--sel:#316ac5;--field:#ffffff;--desk:linear-gradient(180deg,#3a7bd5 0%,#7fb4f0 48%,#8fd06a 49%,#4f9b2f 100%);--title:linear-gradient(180deg,#0997ff 0%,#0053ee 9%,#0050ee 18%,#0066ff 92%,#0058e6 100%);--btn:linear-gradient(180deg,#ffffff 0%,#f4f3ee 86%,#d6d0c5 100%);--task:linear-gradient(180deg,#3168d5 0%,#4993e6 9%,#245edb 20%,#2155d6 85%,#1941a5 100%);--pane:linear-gradient(180deg,#7ba2e7 0%,#6375d6 100%);--tcolor:#ffffff;}}
+:root[data-design="windows-xp"] *{font-family:var(--font-ui)}
+:root[data-design="windows-xp"] body{background:var(--desk) fixed;color:var(--text);font-size:13px}
+:root[data-design="windows-xp"] :is(h1,h2,h3,h4,.brand,.stat-card strong,.result-stats strong){font-weight:700;letter-spacing:0}
+:root[data-design="windows-xp"] .main-area{background:var(--face);margin:8px 8px 0 248px;min-height:calc(100dvh - 8px);border:1px solid var(--frame);border-radius:8px 8px 0 0;box-shadow:2px 2px 6px rgba(0,0,0,.45);overflow:hidden}
+:root[data-design="windows-xp"] .topbar{height:auto;min-height:38px;padding:4px 10px;border:0;background:var(--title);color:#fff;border-radius:7px 7px 0 0}
+:root[data-design="windows-xp"] .topbar-kicker{display:none}
+:root[data-design="windows-xp"] .topbar h1{font-size:15px;font-weight:700;color:#fff;text-shadow:1px 1px 0 #0f1089}
+:root[data-design="windows-xp"] .topbar-library{border:1px solid #fff;border-radius:3px;min-height:24px;background:linear-gradient(180deg,#e8744f,#c4401b);color:#fff;font-weight:700}
+:root[data-design="windows-xp"] .topbar-library span{background:#fff;color:#c4401b}
+:root[data-design="windows-xp"] .sidebar{inset:8px auto 40px 8px;width:232px;background:var(--pane);border:1px solid var(--frame);border-radius:8px;box-shadow:2px 2px 6px rgba(0,0,0,.45)}
+:root[data-design="windows-xp"] .brand{font-size:18px;font-weight:700;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.35)}
+:root[data-design="windows-xp"] .brand-mark{border-radius:50%;background:radial-gradient(circle at 30% 30%,#7be05b,#2c8a1e);color:#fff;border:1px solid #fff}
+:root[data-design="windows-xp"] .nav-caption{font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.3)}
+:root[data-design="windows-xp"] .eyebrow{font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--accent)}
+:root[data-design="windows-xp"] .nav-item{padding:6px 10px;border-radius:3px;font-size:13px;font-weight:400;color:#fff;background:transparent}
+:root[data-design="windows-xp"] .nav-item:hover{background:rgba(255,255,255,.22);text-decoration:underline}
+:root[data-design="windows-xp"] .nav-item.is-active{background:#fff;color:#0b3fc4;font-weight:700}
+:root[data-design="windows-xp"] .nav-item.is-active .nav-glyph{color:#0b3fc4}
+:root[data-design="windows-xp"] .utility-nav,.sidebar-bottom{color:#fff}
+:root[data-design="windows-xp"] .status-dot{background:#7be05b;box-shadow:0 0 0 1px #fff}
+:root[data-design="windows-xp"] :is(.welcome-block h2,.intro-row h2,.library-workspace-heading h2,.music-search-header h2){font-size:clamp(22px,3vw,28px);font-weight:700;line-height:1.2;color:var(--accent)}
+:root[data-design="windows-xp"] :is(.section-heading h2,.panel-heading h3,.empty-state h3){font-size:15px;font-weight:700}
+:root[data-design="windows-xp"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button){min-height:26px;padding:2px 14px;border:1px solid var(--frame);border-radius:3px;background:var(--btn);color:var(--text);font-size:13px;font-weight:400;letter-spacing:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+:root[data-design="windows-xp"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button):hover:not(:disabled){box-shadow:inset 0 0 0 2px #fcb449}
+:root[data-design="windows-xp"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button):active:not(:disabled){background:linear-gradient(180deg,#cdc8b8,#e3e0d2);box-shadow:inset 1px 1px 2px rgba(0,0,0,.25)}
+:root[data-design="windows-xp"] :is(.button-primary,.library-primary-button,.library-modal-confirm,.music-search-submit){font-weight:700;box-shadow:inset 0 0 0 2px #98b8f8}
+:root[data-design="windows-xp"] :is(.button-primary,.library-primary-button,.library-modal-confirm,.music-search-submit):hover:not(:disabled){box-shadow:inset 0 0 0 2px #fcb449}
+:root[data-design="windows-xp"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button):disabled{color:#a1a192;border-color:#c9c7ba;background:#f4f2e8;box-shadow:none;opacity:1}
+:root[data-design="windows-xp"] .text-link{color:var(--accent);text-decoration:underline}
+:root[data-design="windows-xp"] :is(.stat-card,.panel,.playlist-card,.music-home-stats article,.library-playlist-card,.venn-section,.download-task,.tool-card){border:1px solid var(--edge);border-radius:4px;background:var(--surface);box-shadow:none}
+:root[data-design="windows-xp"] :is(.tool-card,.playlist-card,.library-playlist-card):hover{border-color:#fcb449;background:var(--surface-raised)}
+:root[data-design="windows-xp"] .tool-icon,:root[data-design="windows-xp"] :is(.purple,.orange,.blue,.green){border-radius:4px;background:var(--btn);border:1px solid var(--frame);color:var(--accent)}
+:root[data-design="windows-xp"] :is(.playlist-art,.selection-art,.library-playlist-cover,.empty-symbol){border-radius:3px;background:var(--btn);border:1px solid var(--edge);color:var(--accent)}
+:root[data-design="windows-xp"] .tool-card b{color:var(--accent);text-decoration:underline;font-weight:400}
+:root[data-design="windows-xp"] .empty-state{border:1px dashed var(--edge);border-radius:4px}
+:root[data-design="windows-xp"] .music-home-hero{border:1px solid var(--frame);border-radius:7px;background:var(--surface);overflow:hidden;box-shadow:none}
+:root[data-design="windows-xp"] .music-home-copy h2{font-weight:700;letter-spacing:-.01em;color:var(--text)}
+:root[data-design="windows-xp"] .music-home-copy h2 span{color:#2c8a1e}
+:root[data-design="windows-xp"] .orbit{border-color:#9db9eb}
+:root[data-design="windows-xp"] .orbit-disc{border:1px solid #fff;background:radial-gradient(circle at 30% 30%,#7be05b,#2c8a1e);color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+:root[data-design="windows-xp"] .bar-track{height:14px;border:1px solid var(--edge);background:var(--field);border-radius:2px;padding:1px}
+:root[data-design="windows-xp"] .bar-track span{background:repeating-linear-gradient(90deg,#37d02a 0 8px,transparent 8px 10px);border-radius:0}
+:root[data-design="windows-xp"] :is(.setting-row select,#setting-network-motion,.lyrics-controls input,.field-label input,.field-label textarea,.url-import-row input,.url-import-row textarea,.library-sort,.library-embedded-search,.library-modal-input,.app-choice-create input,.download-quality-label select){min-height:24px;padding:3px 6px;border:1px solid var(--edge);border-radius:0;background:var(--field);color:var(--text);font-size:13px}
+:root[data-design="windows-xp"] #setting-network-motion{max-width:none;font-size:13px}
+:root[data-design="windows-xp"] :is(select,input:not([type=checkbox]):not([type=range]),textarea):focus{outline:0;border-color:#316ac5;box-shadow:0 0 0 1px #316ac5}
+:root[data-design="windows-xp"] .music-search-bar{border:1px solid var(--edge);border-radius:3px;background:var(--field);box-shadow:none}
+:root[data-design="windows-xp"] .music-search-input{background:transparent;border:0;box-shadow:none;color:var(--text);font-size:14px}
+:root[data-design="windows-xp"] .music-search-tab{min-height:24px;border:1px solid var(--edge);border-radius:3px 3px 0 0;background:var(--btn);font-size:13px;font-weight:400;color:var(--text)}
+:root[data-design="windows-xp"] .music-search-tab.is-active{background:var(--surface);border-top:3px solid #fcb449;font-weight:700}
+:root[data-design="windows-xp"] .track-row:hover,:root[data-design="windows-xp"] .music-search-result:hover,:root[data-design="windows-xp"] .library-track-row:hover{background:#316ac5;color:#fff}
+:root[data-design="windows-xp"] .track-row:hover *,:root[data-design="windows-xp"] .music-search-result:hover *,:root[data-design="windows-xp"] .library-track-row:hover *{color:#fff}
+:root[data-design="windows-xp"] input[type=checkbox],:root[data-design="windows-xp"] input[type=range]{accent-color:#316ac5}
+:root[data-design="windows-xp"] #music-player-dock{left:0}
+:root[data-design="windows-xp"] .music-player-bar{background:var(--task);backdrop-filter:none;border-top:1px solid #0c2a85;box-shadow:none;color:#fff}
+:root[data-design="windows-xp"] .music-player-bar :is(strong,span,small,time,label){color:#fff}
+:root[data-design="windows-xp"] .music-player-art{border:1px solid #fff;border-radius:3px;background:var(--btn);color:var(--accent)}
+:root[data-design="windows-xp"] .player-play{width:34px;height:34px;border:1px solid #fff;border-radius:50%;background:radial-gradient(circle at 30% 30%,#7be05b,#2c8a1e);color:#fff}
+:root[data-design="windows-xp"] .player-control{color:#fff}
+:root[data-design="windows-xp"] .player-control:hover,:root[data-design="windows-xp"] .player-control.is-active{background:rgba(255,255,255,.25);color:#fff}
+:root[data-design="windows-xp"] .player-queue-toggle{border:1px solid #fff;border-radius:3px;background:rgba(255,255,255,.18);color:#fff}
+:root[data-design="windows-xp"] .music-player-queue{border:1px solid var(--frame);border-radius:6px 6px 0 0;background:var(--face);box-shadow:2px 2px 6px rgba(0,0,0,.45);color:var(--text)}
+:root[data-design="windows-xp"] :is(.track-dialog,.library-modal,.app-choice-dialog){border:1px solid var(--frame);border-radius:8px 8px 3px 3px;background:var(--face);box-shadow:3px 3px 10px rgba(0,0,0,.5)}
+:root[data-design="windows-xp"] .detail-tab.is-active{color:var(--text);font-weight:700;border-bottom-color:#fcb449}
+:root[data-design="windows-xp"] .toast{background:#ffffe1;color:#000;border:1px solid #000;border-radius:6px;box-shadow:2px 2px 4px rgba(0,0,0,.4)}
+:root[data-design="windows-xp"] .mobile-nav{background:var(--task);backdrop-filter:none;border-top:1px solid #0c2a85}
+:root[data-design="windows-xp"] .mobile-nav .nav-item{background:transparent;color:#fff}
+:root[data-design="windows-xp"] .mobile-nav .nav-item.is-active{background:#fff;color:#0b3fc4}
+@media(max-width:1050px){:root[data-design="windows-xp"] .sidebar{width:204px}:root[data-design="windows-xp"] .main-area{margin-left:220px}}
+@media(max-width:720px){:root[data-design="windows-xp"] .main-area{margin:0;border-radius:0}}

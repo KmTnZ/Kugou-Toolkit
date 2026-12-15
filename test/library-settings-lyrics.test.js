@@ -41,10 +41,10 @@ test("settings store keeps the selected design theme and falls back to the defau
   assert.equal(store.update({ designTheme: "claude" }).designTheme, "claude");
   assert.equal(store.get().designTheme, "claude");
   assert.equal(store.update({ designTheme: "material-you" }).designTheme, "material-you");
-  for (const id of ["spotify", "apple", "fluent", "ant-design"]) assert.equal(store.update({ designTheme: id }).designTheme, id);
+  for (const id of ["spotify", "apple", "fluent", "ant-design", "minecraft", "windows-98"]) assert.equal(store.update({ designTheme: id }).designTheme, id);
   assert.throws(() => store.update({ designTheme: "ai-generated" }), /Design theme/);
   assert.throws(() => store.update({ designTheme: "neon" }), /Design theme/);
-  assert.equal(store.get().designTheme, "ant-design");
+  assert.equal(store.get().designTheme, "windows-98");
   storage.setItem("kugou-toolkit-settings-v1", JSON.stringify({ theme: "dark", designTheme: "bogus" }));
   assert.equal(store.get().designTheme, "spotify");
   assert.equal(store.get().theme, "dark");

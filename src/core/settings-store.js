@@ -4,7 +4,9 @@ export const DESIGN_THEMES = Object.freeze([
   Object.freeze({ id: "material-you", label: "Material You" }),
   Object.freeze({ id: "apple", label: "Apple" }),
   Object.freeze({ id: "fluent", label: "Microsoft Fluent" }),
-  Object.freeze({ id: "ant-design", label: "Ant Design" })
+  Object.freeze({ id: "ant-design", label: "Ant Design" }),
+  Object.freeze({ id: "minecraft", label: "Minecraft" }),
+  Object.freeze({ id: "windows-98", label: "Windows 98" })
 ]);
 const DESIGN_THEME_IDS = DESIGN_THEMES.map((item) => item.id);
 

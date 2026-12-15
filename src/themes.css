@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@400;500&family=Roboto:wght@400;500;700&family=Roboto+Flex:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@400;500&family=Roboto:wght@400;500;700&family=Roboto+Flex:wght@400;500&family=Pixelify+Sans:wght@400..700&display=swap");
 
 /*
  * Design themes. app.css holds the shared layout and the base variables; each theme below overrides them.
@@ -600,3 +600,132 @@
 :root[data-design="ant-design"] .mobile-nav{background:var(--sider);backdrop-filter:none;border-top:0}
 :root[data-design="ant-design"] .mobile-nav .nav-item{height:auto;margin:0;background:transparent;color:var(--sider-text)}
 :root[data-design="ant-design"] .mobile-nav .nav-item.is-active{background:transparent;color:#fff}
+
+/* =====================================================================
+   MINECRAFT-style  (blocky pixel UI: stone bevel buttons, dirt / plank backdrop, inventory panels;
+   no game textures, logos or fonts are used)
+   ===================================================================== */
+:root[data-design="minecraft"]{color-scheme:dark;--font-ui:"Pixelify Sans","Minecraft","Press Start 2P","VT323",ui-monospace,monospace;font-family:var(--font-ui);--bg:#2b2118;--sidebar:#373737;--surface:#373737;--surface-raised:#4a4a4a;--line:#1a1a1a;--text:#ffffff;--muted:#b8b8b8;--accent:#55ff55;--accent-strong:#5b8731;--chip:#4a4a4a;--danger:#ff5555;--success:#55ff55;--shadow:0 0 0 2px #000;--on-accent:#ffffff;--hi:#6b6b6b;--lo:#1f1f1f;--face:#6f6f6f;--face-hover:#7a7d9e;--face-hi:#b1b1b1;--face-lo:#3a3a3a;--pri-hi:#8fc25a;--pri-lo:#2f4d17;--slot:#1f1f1f;--tshadow:2px 2px 0 #3f3f3f;--dirt:rgba(0,0,0,.22);--dirt2:rgba(255,255,255,.04);}
+:root[data-design="minecraft"][data-theme="light"]{color-scheme:light;--bg:#b8945f;--sidebar:#8b8b8b;--surface:#c6c6c6;--surface-raised:#dbdbdb;--line:#555555;--text:#2b2118;--muted:#4a4a4a;--accent:#2f6b16;--accent-strong:#5b8731;--chip:#dbdbdb;--danger:#aa0000;--success:#2f6b16;--shadow:0 0 0 2px #000;--on-accent:#ffffff;--hi:#ffffff;--lo:#555555;--face:#8b8b8b;--face-hover:#9a9dbd;--face-hi:#d0d0d0;--face-lo:#555555;--pri-hi:#8fc25a;--pri-lo:#2f4d17;--slot:#8b8b8b;--tshadow:none;--dirt:rgba(0,0,0,.10);--dirt2:rgba(255,255,255,.08);}
+@media(prefers-color-scheme:light){:root[data-design="minecraft"][data-theme="system"]{color-scheme:light;--bg:#b8945f;--sidebar:#8b8b8b;--surface:#c6c6c6;--surface-raised:#dbdbdb;--line:#555555;--text:#2b2118;--muted:#4a4a4a;--accent:#2f6b16;--accent-strong:#5b8731;--chip:#dbdbdb;--danger:#aa0000;--success:#2f6b16;--shadow:0 0 0 2px #000;--on-accent:#ffffff;--hi:#ffffff;--lo:#555555;--face:#8b8b8b;--face-hover:#9a9dbd;--face-hi:#d0d0d0;--face-lo:#555555;--pri-hi:#8fc25a;--pri-lo:#2f4d17;--slot:#8b8b8b;--tshadow:none;--dirt:rgba(0,0,0,.10);--dirt2:rgba(255,255,255,.08);}}
+:root[data-design="minecraft"] *{font-family:var(--font-ui);border-radius:0!important}
+:root[data-design="minecraft"] body{background-color:var(--bg);background-image:linear-gradient(45deg,var(--dirt) 25%,transparent 25%,transparent 75%,var(--dirt) 75%),linear-gradient(45deg,var(--dirt) 25%,transparent 25%,transparent 75%,var(--dirt) 75%),linear-gradient(135deg,var(--dirt2) 25%,transparent 25%,transparent 75%,var(--dirt2) 75%);background-size:32px 32px,32px 32px,16px 16px;background-position:0 0,16px 16px,0 0;color:var(--text);image-rendering:pixelated}
+:root[data-design="minecraft"] :is(h1,h2,h3,h4,.brand,.stat-card strong,.result-stats strong){font-weight:700;letter-spacing:0;text-shadow:var(--tshadow)}
+:root[data-design="minecraft"] .sidebar{border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);border-width:0 2px 0 0}
+:root[data-design="minecraft"] .brand{font-size:22px;font-weight:700;text-shadow:var(--tshadow)}
+:root[data-design="minecraft"] .brand-mark{border:2px solid #000;background:var(--accent-strong);box-shadow:inset 2px 2px 0 var(--pri-hi),inset -2px -2px 0 var(--pri-lo);color:#fff;text-shadow:2px 2px 0 #263f12}
+:root[data-design="minecraft"] .nav-caption,:root[data-design="minecraft"] .eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-shadow:var(--tshadow)}
+:root[data-design="minecraft"] .nav-item{border:2px solid #000;background:var(--face);box-shadow:inset 2px 2px 0 var(--face-hi),inset -2px -2px 0 var(--face-lo);padding:8px 12px;margin-bottom:6px;font-size:15px;font-weight:600;color:#fff;text-shadow:2px 2px 0 #3f3f3f}
+:root[data-design="minecraft"] .nav-item:hover{background:var(--face-hover);color:#ffffa0}
+:root[data-design="minecraft"] .nav-item.is-active{background:var(--accent-strong);box-shadow:inset 2px 2px 0 var(--pri-hi),inset -2px -2px 0 var(--pri-lo);color:#ffffa0}
+:root[data-design="minecraft"] .status-dot{background:#55ff55;box-shadow:0 0 0 2px #000}
+:root[data-design="minecraft"] .topbar{border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);border-width:0 0 2px 0;height:68px}
+:root[data-design="minecraft"] .topbar h1{font-size:26px;font-weight:700}
+:root[data-design="minecraft"] .topbar-kicker{display:none}
+:root[data-design="minecraft"] .topbar-library{border:2px solid #000;background:var(--face);box-shadow:inset 2px 2px 0 var(--face-hi),inset -2px -2px 0 var(--face-lo);color:#fff}
+:root[data-design="minecraft"] :is(.welcome-block h2,.intro-row h2,.library-workspace-heading h2,.music-search-header h2){font-size:clamp(28px,4vw,38px);font-weight:700;line-height:1.15}
+:root[data-design="minecraft"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm){border:2px solid #000;background:var(--face);box-shadow:inset 2px 2px 0 var(--face-hi),inset -2px -2px 0 var(--face-lo);min-height:40px;padding:0 20px;font-size:15px;font-weight:600;color:#fff;text-shadow:2px 2px 0 #3f3f3f;letter-spacing:0}
+:root[data-design="minecraft"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm):hover:not(:disabled){background:var(--face-hover);color:#ffffa0}
+:root[data-design="minecraft"] :is(.button-primary,.library-primary-button,.library-modal-confirm,.music-search-submit){background:var(--accent-strong);box-shadow:inset 2px 2px 0 var(--pri-hi),inset -2px -2px 0 var(--pri-lo)}
+:root[data-design="minecraft"] :is(.button-primary,.library-primary-button,.library-modal-confirm,.music-search-submit):hover:not(:disabled){background:#6f9f3d}
+:root[data-design="minecraft"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm):active:not(:disabled){box-shadow:inset 2px 2px 0 var(--face-lo),inset -2px -2px 0 var(--face-hi)}
+:root[data-design="minecraft"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm):disabled{background:#4a4a4a;color:#888;text-shadow:none;opacity:1;box-shadow:inset 2px 2px 0 #5a5a5a,inset -2px -2px 0 #2c2c2c}
+:root[data-design="minecraft"] .text-link{color:var(--accent);text-decoration:underline}
+:root[data-design="minecraft"] :is(.stat-card,.panel,.playlist-card,.music-home-stats article,.library-playlist-card,.venn-section,.download-task,.tool-card,.empty-state){border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);border-style:solid}
+:root[data-design="minecraft"] :is(.tool-card,.playlist-card,.library-playlist-card):hover{background:var(--surface-raised)}
+:root[data-design="minecraft"] .tool-icon,:root[data-design="minecraft"] :is(.purple,.orange,.blue,.green){border:2px solid #000;background:var(--slot);box-shadow:inset 2px 2px 0 var(--lo),inset -2px -2px 0 var(--hi);color:var(--accent)}
+:root[data-design="minecraft"] :is(.playlist-art,.selection-art,.library-playlist-cover,.empty-symbol){border:2px solid #000;background:var(--slot);box-shadow:inset 2px 2px 0 var(--lo),inset -2px -2px 0 var(--hi);color:var(--accent)}
+:root[data-design="minecraft"] .tool-card b{color:var(--accent)}
+:root[data-design="minecraft"] .music-home-hero{border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);background:linear-gradient(var(--surface),var(--surface))}
+:root[data-design="minecraft"] .music-home-copy h2{font-weight:700;letter-spacing:0;line-height:1.1}
+:root[data-design="minecraft"] .music-home-copy h2 span{color:var(--accent)}
+:root[data-design="minecraft"] .orbit{display:none}
+:root[data-design="minecraft"] .orbit-disc{border:2px solid #000;background:var(--accent-strong);box-shadow:inset 2px 2px 0 var(--pri-hi),inset -2px -2px 0 var(--pri-lo);color:#fff}
+:root[data-design="minecraft"] .bar-track{background:var(--slot);border:2px solid #000;height:10px}
+:root[data-design="minecraft"] .bar-track span{background:#55ff55}
+:root[data-design="minecraft"] :is(.setting-row select,#setting-network-motion,.lyrics-controls input,.field-label input,.field-label textarea,.url-import-row input,.url-import-row textarea,.library-sort,.library-embedded-search,.library-modal-input,.app-choice-create input,.download-quality-label select){border:2px solid #000;background:var(--slot);box-shadow:inset 2px 2px 0 var(--lo),inset -2px -2px 0 var(--hi);color:#fff;font-size:15px;min-height:36px;padding:6px 10px}
+:root[data-design="minecraft"] #setting-network-motion{max-width:none}
+:root[data-design="minecraft"] :is(select,input:not([type=checkbox]):not([type=range]),textarea):focus{outline:2px solid #fff;outline-offset:0}
+:root[data-design="minecraft"] .music-search-bar{border:2px solid #000;background:var(--slot);box-shadow:inset 2px 2px 0 var(--lo),inset -2px -2px 0 var(--hi)}
+:root[data-design="minecraft"] .music-search-input{background:transparent;border:0;box-shadow:none;color:#fff}
+:root[data-design="minecraft"] .music-search-tab{border:2px solid #000;background:var(--face);box-shadow:inset 2px 2px 0 var(--face-hi),inset -2px -2px 0 var(--face-lo);font-size:14px;font-weight:600;color:#fff;text-shadow:2px 2px 0 #3f3f3f}
+:root[data-design="minecraft"] .music-search-tab.is-active{background:var(--accent-strong);box-shadow:inset 2px 2px 0 var(--pri-hi),inset -2px -2px 0 var(--pri-lo)}
+:root[data-design="minecraft"] .track-row:hover,:root[data-design="minecraft"] .music-search-result:hover,:root[data-design="minecraft"] .library-track-row:hover{background:rgba(255,255,255,.12);outline:2px solid #fff;outline-offset:-2px}
+:root[data-design="minecraft"] input[type=checkbox],:root[data-design="minecraft"] input[type=range]{accent-color:#5b8731}
+:root[data-design="minecraft"] .music-player-bar{border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);border-width:2px 0 0 0;backdrop-filter:none}
+:root[data-design="minecraft"] .music-player-art{border:2px solid #000;background:var(--slot);box-shadow:inset 2px 2px 0 var(--lo),inset -2px -2px 0 var(--hi);color:var(--accent)}
+:root[data-design="minecraft"] .player-play{border:2px solid #000;background:var(--accent-strong);box-shadow:inset 2px 2px 0 var(--pri-hi),inset -2px -2px 0 var(--pri-lo);color:#fff}
+:root[data-design="minecraft"] .player-control:hover,:root[data-design="minecraft"] .player-control.is-active{background:var(--face-hover);color:#ffffa0}
+:root[data-design="minecraft"] .music-player-queue{border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo)}
+:root[data-design="minecraft"] :is(.track-dialog,.library-modal,.app-choice-dialog){border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo),8px 8px 0 rgba(0,0,0,.5)}
+:root[data-design="minecraft"] .detail-tab.is-active{color:#ffffa0;border-bottom-color:var(--accent)}
+:root[data-design="minecraft"] .toast{background:#2b0a3d;border:2px solid #25005f;box-shadow:inset 0 0 0 2px #5a1a9c;color:#fff;text-shadow:2px 2px 0 #3f3f3f}
+:root[data-design="minecraft"] .mobile-nav{border:2px solid #000;background:var(--surface);box-shadow:inset 2px 2px 0 var(--hi),inset -2px -2px 0 var(--lo);border-width:2px 0 0 0;backdrop-filter:none}
+:root[data-design="minecraft"] .mobile-nav .nav-item{margin:0;box-shadow:none;border:0;background:transparent}
+:root[data-design="minecraft"] .mobile-nav .nav-item.is-active{background:var(--accent-strong)}
+
+/* =====================================================================
+   WINDOWS 98-style  (classic 3D-bevel desktop UI: grey face, navy title bar, teal desktop;
+   no Microsoft logos or bitmaps are used)
+   ===================================================================== */
+:root[data-design="windows-98"]{color-scheme:dark;--font-ui:"MS Sans Serif","Microsoft Sans Serif",Tahoma,"Segoe UI",Geneva,Verdana,Arial,sans-serif;font-family:var(--font-ui);--bg:#3a3a3a;--sidebar:#3a3a3a;--surface:#3a3a3a;--surface-raised:#4a4a4a;--line:#1c1c1c;--text:#ececec;--muted:#b0b0b0;--accent:#7aa7ff;--accent-strong:#000080;--chip:#4a4a4a;--danger:#ff6b6b;--success:#4cd964;--shadow:2px 2px 0 #000;--on-accent:#ffffff;--face:#3a3a3a;--hi:#6a6a6a;--lt:#505050;--sh:#1c1c1c;--dk:#000000;--desk:#004848;--field:#1a1a1a;--sel:#000080;--title-a:#000080;--title-b:#1084d0;}
+:root[data-design="windows-98"][data-theme="light"]{color-scheme:light;--bg:#c0c0c0;--sidebar:#c0c0c0;--surface:#c0c0c0;--surface-raised:#dfdfdf;--line:#808080;--text:#000000;--muted:#404040;--accent:#000080;--accent-strong:#000080;--chip:#dfdfdf;--danger:#c00000;--success:#006400;--shadow:2px 2px 0 #000;--on-accent:#ffffff;--face:#c0c0c0;--hi:#ffffff;--lt:#dfdfdf;--sh:#808080;--dk:#0a0a0a;--desk:#008080;--field:#ffffff;--sel:#000080;--title-a:#000080;--title-b:#1084d0;}
+@media(prefers-color-scheme:light){:root[data-design="windows-98"][data-theme="system"]{color-scheme:light;--bg:#c0c0c0;--sidebar:#c0c0c0;--surface:#c0c0c0;--surface-raised:#dfdfdf;--line:#808080;--text:#000000;--muted:#404040;--accent:#000080;--accent-strong:#000080;--chip:#dfdfdf;--danger:#c00000;--success:#006400;--shadow:2px 2px 0 #000;--on-accent:#ffffff;--face:#c0c0c0;--hi:#ffffff;--lt:#dfdfdf;--sh:#808080;--dk:#0a0a0a;--desk:#008080;--field:#ffffff;--sel:#000080;--title-a:#000080;--title-b:#1084d0;}}
+:root[data-design="windows-98"] *{font-family:var(--font-ui);border-radius:0!important}
+:root[data-design="windows-98"] body{background:var(--desk);color:var(--text);font-size:13px}
+:root[data-design="windows-98"] :is(h1,h2,h3,h4,.brand,.stat-card strong,.result-stats strong){font-weight:700;letter-spacing:0}
+:root[data-design="windows-98"] .sidebar{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);border-width:0 2px 0 0}
+:root[data-design="windows-98"] .brand{font-size:18px;font-weight:700;color:var(--text)}
+:root[data-design="windows-98"] .brand-mark{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);color:var(--text);font-weight:700}
+:root[data-design="windows-98"] .nav-caption,:root[data-design="windows-98"] .eyebrow{font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text)}
+:root[data-design="windows-98"] .nav-item{padding:6px 10px;border:1px solid transparent;font-size:13px;font-weight:400;color:var(--text);background:transparent}
+:root[data-design="windows-98"] .nav-item:hover{background:var(--lt)}
+:root[data-design="windows-98"] .nav-item.is-active{background:var(--sel);color:#fff;outline:1px dotted #fff;outline-offset:-2px}
+:root[data-design="windows-98"] .nav-item.is-active .nav-glyph{color:#fff}
+:root[data-design="windows-98"] .status-dot{background:#00c000;box-shadow:0 0 0 1px #000}
+:root[data-design="windows-98"] .topbar{height:auto;min-height:44px;padding:4px 8px;border:0;background:linear-gradient(90deg,var(--title-a),var(--title-b));color:#fff}
+:root[data-design="windows-98"] .topbar-kicker{display:none}
+:root[data-design="windows-98"] .topbar h1{font-size:16px;font-weight:700;color:#fff}
+:root[data-design="windows-98"] .topbar-library{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);color:var(--text);min-height:26px}
+:root[data-design="windows-98"] :is(.welcome-block h2,.intro-row h2,.library-workspace-heading h2,.music-search-header h2){font-size:clamp(22px,3vw,28px);font-weight:700;line-height:1.2}
+:root[data-design="windows-98"] :is(.section-heading h2,.panel-heading h3,.empty-state h3){font-size:16px;font-weight:700}
+:root[data-design="windows-98"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button){border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);min-height:28px;padding:2px 14px;font-size:13px;font-weight:400;color:var(--text);letter-spacing:0}
+:root[data-design="windows-98"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button):active:not(:disabled){border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px var(--sh),inset -1px -1px var(--lt);padding:3px 13px 1px 15px}
+:root[data-design="windows-98"] :is(.button-primary,.library-primary-button,.library-modal-confirm,.music-search-submit){font-weight:700;outline:1px solid #000;outline-offset:-1px}
+:root[data-design="windows-98"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button):focus-visible{outline:1px dotted var(--text);outline-offset:-5px}
+:root[data-design="windows-98"] :is(.button,.library-primary-button,.library-secondary-button,.library-danger-button,.library-back-button,.library-load-more,.music-search-submit,.library-modal-cancel,.library-modal-confirm,.mini-button,.icon-button):disabled{color:var(--sh);text-shadow:1px 1px 0 var(--hi);opacity:1}
+:root[data-design="windows-98"] .text-link{color:var(--accent);text-decoration:underline}
+:root[data-design="windows-98"] :is(.stat-card,.panel,.playlist-card,.music-home-stats article,.library-playlist-card,.venn-section,.download-task){border:2px groove var(--lt);border-color:var(--sh) var(--hi) var(--hi) var(--sh);background:var(--face);box-shadow:none}
+:root[data-design="windows-98"] .tool-card{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt)}
+:root[data-design="windows-98"] .tool-card:hover,:root[data-design="windows-98"] :is(.playlist-card,.library-playlist-card):hover{background:var(--surface-raised)}
+:root[data-design="windows-98"] .tool-icon,:root[data-design="windows-98"] :is(.purple,.orange,.blue,.green){border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);color:var(--text)}
+:root[data-design="windows-98"] :is(.playlist-art,.selection-art,.library-playlist-cover,.empty-symbol){border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset -1px -1px var(--lt),inset 1px 1px var(--dk);background:var(--field);color:var(--text)}
+:root[data-design="windows-98"] .tool-card b{color:var(--accent);text-decoration:underline;font-weight:400}
+:root[data-design="windows-98"] .empty-state{border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset -1px -1px var(--lt),inset 1px 1px var(--dk);background:var(--field);background:var(--face);border-style:solid}
+:root[data-design="windows-98"] .music-home-hero{border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset -1px -1px var(--lt),inset 1px 1px var(--dk);background:var(--field)}
+:root[data-design="windows-98"] .music-home-copy h2{font-weight:700;letter-spacing:0;color:var(--text)}
+:root[data-design="windows-98"] .music-home-copy h2 span{color:var(--sel)}
+:root[data-design="windows-98"] .music-home-orbit{display:none}
+:root[data-design="windows-98"] .bar-track{background:var(--field);border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);height:16px}
+:root[data-design="windows-98"] .bar-track span{background:var(--sel)}
+:root[data-design="windows-98"] :is(.setting-row select,#setting-network-motion,.lyrics-controls input,.field-label input,.field-label textarea,.url-import-row input,.url-import-row textarea,.library-sort,.library-embedded-search,.library-modal-input,.app-choice-create input,.download-quality-label select){border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset -1px -1px var(--lt),inset 1px 1px var(--dk);background:var(--field);color:var(--text);font-size:13px;min-height:26px;padding:3px 6px}
+:root[data-design="windows-98"] #setting-network-motion{max-width:none;font-size:13px}
+:root[data-design="windows-98"] :is(select,input:not([type=checkbox]):not([type=range]),textarea):focus{outline:0}
+:root[data-design="windows-98"] .music-search-bar{border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset -1px -1px var(--lt),inset 1px 1px var(--dk);background:var(--field)}
+:root[data-design="windows-98"] .music-search-input{background:transparent;border:0;box-shadow:none;color:var(--text);font-size:14px}
+:root[data-design="windows-98"] .music-search-tab{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);font-size:13px;font-weight:400;color:var(--text);min-height:26px}
+:root[data-design="windows-98"] .music-search-tab.is-active{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px var(--sh);background:var(--lt);font-weight:700}
+:root[data-design="windows-98"] .track-row:hover,:root[data-design="windows-98"] .music-search-result:hover,:root[data-design="windows-98"] .library-track-row:hover{background:var(--sel);color:#fff}
+:root[data-design="windows-98"] .track-row:hover *,:root[data-design="windows-98"] .music-search-result:hover *,:root[data-design="windows-98"] .library-track-row:hover *{color:#fff}
+:root[data-design="windows-98"] input[type=checkbox],:root[data-design="windows-98"] input[type=range]{accent-color:#000080}
+:root[data-design="windows-98"] .music-player-bar{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);border-width:2px 0 0 0;border-top-color:var(--hi);backdrop-filter:none}
+:root[data-design="windows-98"] .music-player-art{border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset -1px -1px var(--lt),inset 1px 1px var(--dk);background:var(--field);color:var(--text)}
+:root[data-design="windows-98"] .player-play{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);color:var(--text);width:34px;height:34px}
+:root[data-design="windows-98"] .player-control:hover,:root[data-design="windows-98"] .player-control.is-active{background:var(--lt);color:var(--text)}
+:root[data-design="windows-98"] .music-player-queue{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt),2px 2px 0 #000}
+:root[data-design="windows-98"] :is(.track-dialog,.library-modal,.app-choice-dialog){border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt),4px 4px 0 rgba(0,0,0,.5);padding-top:6px}
+:root[data-design="windows-98"] .detail-tab.is-active{color:var(--text);font-weight:700;border-bottom-color:var(--sel)}
+:root[data-design="windows-98"] .toast{background:#ffffe1;color:#000;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.5);font-size:13px}
+:root[data-design="windows-98"] .mobile-nav{border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--sh),inset 1px 1px var(--lt);background:var(--face);border-width:2px 0 0 0;backdrop-filter:none}
+:root[data-design="windows-98"] .mobile-nav .nav-item{background:transparent}
+:root[data-design="windows-98"] .mobile-nav .nav-item.is-active{background:var(--sel)}

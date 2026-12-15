@@ -1,6 +1,6 @@
 import { APPLICATION_NAVIGATION } from "./core/navigation.js";
 import { createLibraryStore } from "./core/library-store.js";
-import { createSettingsStore } from "./core/settings-store.js";
+import { createSettingsStore, DESIGN_THEMES } from "./core/settings-store.js";
 import { createLocalAudioLibrary } from "./core/local-audio-library.js";
 import { createAudioPlayer } from "./core/audio-player.js";
 import { createMusicPlayerUI } from "./ui/music-player.js";
@@ -987,6 +987,7 @@ function searchPage() {
 function settingsPage() {
   const current = settings.get();
   return '<section class="intro-row"><div><p class="eyebrow">PREFERENCES</p><h2>Set your tool preferences.</h2><p>These settings are stored locally in this browser.</p></div></section><section class="panel settings-panel">' +
+    '<div class="setting-row"><div><strong>Theme</strong><p>Pick a visual style. Each one changes colors, type, shapes and layout.</p></div><select id="setting-design-theme" aria-label="Theme">' + DESIGN_THEMES.map((item) => '<option value="' + item.id + '" ' + (current.designTheme===item.id?"selected":"") + '>' + item.label + '</option>').join("") + '</select></div>' +
     '<div class="setting-row"><div><strong>Appearance</strong><p>Choose how the tools should look.</p></div><select id="setting-theme"><option value="system" ' + (current.theme==="system"?"selected":"") + '>System</option><option value="light" ' + (current.theme==="light"?"selected":"") + '>Light</option><option value="dark" ' + (current.theme==="dark"?"selected":"") + '>Dark</option></select></div>' +
     '<div class="setting-row"><div><strong>Compact layout</strong><p>Reduce spacing in lists and tables.</p></div><input id="setting-compact" type="checkbox" ' + (current.compactMode?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
@@ -1003,6 +1004,7 @@ function render() {
   catalogWorkspace = null;
   const page = state.page;
   document.documentElement.dataset.theme = settings.get().theme;
+  document.documentElement.dataset.design = settings.get().designTheme;
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
   const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Discover";
   const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, search: searchPage, library: libraryPage, settings: settingsPage })[page]();
@@ -1319,6 +1321,7 @@ function bindEvents() {
       if (saveApiButton) saveApiButton.disabled = false;
     }
   });
+  document.querySelector("#setting-design-theme")?.addEventListener("change",(event)=>{settings.update({designTheme:event.target.value});render();});
   document.querySelector("#setting-theme")?.addEventListener("change",(event)=>{settings.update({theme:event.target.value});render();});
   document.querySelector("#setting-compact")?.addEventListener("change",(event)=>{settings.update({compactMode:event.target.checked});render();});
   document.querySelector("#setting-network-motion")?.addEventListener("change",(event)=>{settings.update({networkMotionMode:event.target.value});activeCreatorNetwork?.setMotionMode(event.target.value);notify(event.target.value==="soft"?"Network motion set to Soft.":"Network motion set to Plastic.");});

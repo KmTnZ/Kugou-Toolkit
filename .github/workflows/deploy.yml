@@ -46,6 +46,7 @@ jobs:
           sed -i "s|./assets/app.bundle.js|./assets/app.bundle.js?v=${GITHUB_SHA}|g" _site/index.html
           sed -i "s|./src/app.css|./src/app.css?v=${GITHUB_SHA}|g" _site/index.html
           sed -i "s|./src/ui/track-detail-dialog.css|./src/ui/track-detail-dialog.css?v=${GITHUB_SHA}|g" _site/index.html
+          sed -i "s|./src/themes.css|./src/themes.css?v=${GITHUB_SHA}|g" _site/index.html
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v4

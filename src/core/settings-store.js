@@ -1,5 +1,13 @@
+export const DESIGN_THEMES = Object.freeze([
+  Object.freeze({ id: "ai-generated", label: "AI generated" }),
+  Object.freeze({ id: "claude", label: "Claude" }),
+  Object.freeze({ id: "material-you", label: "Material You" })
+]);
+const DESIGN_THEME_IDS = DESIGN_THEMES.map((item) => item.id);
+
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "system",
+  designTheme: "ai-generated",
   compactMode: false,
   rememberLibrary: true,
   networkMotionMode: "soft",
@@ -18,6 +26,7 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
       const saved = JSON.parse(raw);
       return {
         theme: ["system", "light", "dark"].includes(saved.theme) ? saved.theme : "system",
+        designTheme: DESIGN_THEME_IDS.includes(saved.designTheme) ? saved.designTheme : "ai-generated",
         compactMode: saved.compactMode === true,
         rememberLibrary: saved.rememberLibrary !== false,
         networkMotionMode: ["soft", "silk"].includes(saved.networkMotionMode) ? "soft" : ["plastic", "elastic"].includes(saved.networkMotionMode) ? "plastic" : "soft",
@@ -35,6 +44,9 @@ export function createSettingsStore(storage, key = "kugou-toolkit-settings-v1") 
     const next = { ...get(), ...patch };
     if (!["system", "light", "dark"].includes(next.theme)) {
       throw new TypeError('Theme must be "system", "light", or "dark".');
+    }
+    if (!DESIGN_THEME_IDS.includes(next.designTheme)) {
+      throw new TypeError("Design theme must be one of: " + DESIGN_THEME_IDS.join(", ") + ".");
     }
     if (typeof next.kugouApiBaseUrl !== "string" || next.kugouApiBaseUrl.length > 2048) {
       throw new TypeError("Kugou API service URL must be a string no longer than 2048 characters.");

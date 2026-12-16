@@ -287,7 +287,7 @@ function nav() {
   const glyph = { overview:"⌂", "playlist-analyzer":"↓", analysis:"◉", search:"⌕", library:"▤", settings:"⚙" };
   return APPLICATION_NAVIGATION.map((item) => {
     if (item.id === "lyrics") return "";
-    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" title="' + item.label + '"><span class="nav-glyph">' + glyph[item.id] + '</span><span>' + item.label + '</span></button>';
+    return '<button class="nav-item ' + (state.page === item.id ? "is-active" : "") + '" data-page="' + item.id + '" type="button" aria-label="' + item.label + '" aria-current="' + (state.page === item.id ? "page" : "false") + '" title="' + item.label + '"><span class="nav-glyph" aria-hidden="true">' + glyph[item.id] + '</span><span>' + item.label + '</span></button>';
   }).join("");
 }
 function empty(title, description) {
@@ -987,7 +987,20 @@ function searchPage() {
 function settingsPage() {
   const current = settings.get();
   return '<section class="intro-row"><div><p class="eyebrow">PREFERENCES</p><h2>Set your tool preferences.</h2><p>These settings are stored locally in this browser.</p></div></section><section class="panel settings-panel">' +
-    '<div class="setting-row"><div><strong>Theme</strong><p>Pick a visual style. Each one changes colors, type, shapes and layout.</p></div><select id="setting-design-theme" aria-label="Theme">' + DESIGN_THEMES.map((item) => '<option value="' + item.id + '" ' + (current.designTheme===item.id?"selected":"") + '>' + item.label + '</option>').join("") + '</select></div>' +
+    '<div class="setting-row setting-row-theme"><div><strong>Design theme</strong><p>Choose a visual language. Your selection is saved on this device.</p></div><div class="theme-picker" aria-label="Design theme">' + DESIGN_THEMES.map((item) => {
+      const descriptions = {
+        spotify: "Dark and music-focused",
+        claude: "Warm and editorial",
+        "material-you": "Tonal and expressive",
+        apple: "Minimal and spacious",
+        fluent: "Layered and familiar",
+        "ant-design": "Precise and structured",
+        minecraft: "Pixel-inspired and playful",
+        "windows-98": "Classic desktop style",
+        "windows-xp": "Luna-inspired interface"
+      };
+      return '<button class="theme-choice" type="button" data-design-choice="' + item.id + '" aria-pressed="' + (current.designTheme === item.id) + '"><span class="theme-choice-preview" data-theme-preview="' + item.id + '" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="theme-choice-copy"><strong>' + item.label + '</strong><small>' + descriptions[item.id] + '</small></span><span class="theme-choice-check" aria-hidden="true">✓</span></button>';
+    }).join("") + '</div></div>' +
     '<div class="setting-row"><div><strong>Appearance</strong><p>Choose how the tools should look.</p></div><select id="setting-theme"><option value="system" ' + (current.theme==="system"?"selected":"") + '>System</option><option value="light" ' + (current.theme==="light"?"selected":"") + '>Light</option><option value="dark" ' + (current.theme==="dark"?"selected":"") + '>Dark</option></select></div>' +
     '<div class="setting-row"><div><strong>Compact layout</strong><p>Reduce spacing in lists and tables.</p></div><input id="setting-compact" type="checkbox" ' + (current.compactMode?"checked":"") + '></div>' +
     '<div class="setting-row"><div><strong>Remember Library</strong><p>Keep saved playlists in this browser.</p></div><input id="setting-remember" type="checkbox" ' + (current.rememberLibrary?"checked":"") + '></div>' +
@@ -1008,7 +1021,7 @@ function render() {
   document.documentElement.classList.toggle("compact-mode", settings.get().compactMode);
   const title = APPLICATION_NAVIGATION.find((item) => item.id === page)?.label || "Discover";
   const content = ({ overview, "playlist-analyzer": analyzer, analysis: analysisPage, search: searchPage, library: libraryPage, settings: settingsPage })[page]();
-  app.innerHTML = '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Music</span></a><p class="nav-caption">LISTEN</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Private local library</span></div></div></aside><main class="main-area"><header class="topbar"><div><p class="topbar-kicker">KUGOU MUSIC CLIENT</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div id="music-player-dock"></div><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
+  app.innerHTML = '<div class="app-shell"><a class="skip-link" href="#page-main">Skip to content</a><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">K</span><span>Kugou Music</span></a><p class="nav-caption">LISTEN</p><nav class="primary-nav">' + nav() + '</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="status-dot"></span><span>Private local library</span></div></div></aside><main class="main-area" id="page-main" tabindex="-1"><header class="topbar"><div><p class="topbar-kicker">KUGOU MUSIC CLIENT</p><h1>' + title + '</h1></div><button class="topbar-library" data-page="library" aria-label="Saved playlists" title="Saved playlists">▤ <span>' + library.list().length + '</span></button></header><div class="page-content">' + content + '</div></main><div id="music-player-dock"></div><div class="toast" role="status" aria-live="polite"></div><nav class="mobile-nav">' + nav() + '</nav></div>';
   app.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => go(button.dataset.page)));
   bindEvents();
   musicPlayerUI = createMusicPlayerUI(document.querySelector("#music-player-dock"), musicPlayer);
@@ -1118,6 +1131,12 @@ function updateCreatorDetail(creatorIndex) {
   slot.querySelector("#close-creator-detail").addEventListener("click", () => slot.replaceChildren());
 }
 function bindEvents() {
+  document.querySelectorAll("[data-design-choice]").forEach((button) => button.addEventListener("click", () => {
+    const designTheme = button.dataset.designChoice;
+    if (!DESIGN_THEMES.some((item) => item.id === designTheme) || designTheme === settings.get().designTheme) return;
+    settings.update({ designTheme });
+    render();
+  }));
   activeCreatorNetwork?.destroy();
   activeCreatorNetwork = null;
   const networkRoot = document.querySelector("#creator-network");
